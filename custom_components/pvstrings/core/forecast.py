@@ -1674,6 +1674,37 @@ class ForecastEngine:
                 self.store.add_exclusion(hour, "inverter_outage", string_id)
         return censored
 
+    def mark_outage(
+        self, string_ids: Iterable[str], start_ts: int, end_ts: int
+    ) -> dict[str, int]:
+        """Censor a known outage window the detectors could not see.
+
+        For an outage the owner knows about (a dead bridge reporting a frozen
+        0 W on a dull day, below what ``_outages`` can judge): the same marks
+        ``rescan_outages`` writes -- censored rows, an exclusion per hour, the
+        shading rows deleted, the hours refolded.  The caller refits the map.
+        """
+        pairs: list[tuple[int, str]] = []
+        for string_id in string_ids:
+            pairs.extend(
+                (int(row["ts_utc"]), string_id)
+                for row in self.store.fivemin_range(string_id, start_ts, end_ts)
+            )
+        if not pairs:
+            return {"intervals": 0, "hours": 0, "shading_rows_removed": 0}
+        self.store.update_curtailment_flags((1, ts, sid) for ts, sid in pairs)
+        hours = sorted({(ts // HOUR * HOUR, sid) for ts, sid in pairs})
+        for hour, string_id in hours:
+            self.store.add_exclusion(hour, "inverter_outage", string_id, "marked")
+        removed = self.store.delete_shading_obs(pairs)
+        for hour in sorted({hour for hour, _sid in hours}):
+            self.materialise_hourly(hour, hour + HOUR)
+        return {
+            "intervals": len(pairs),
+            "hours": len(hours),
+            "shading_rows_removed": removed,
+        }
+
     def rescan_outages(self, now_ts: int) -> int:
         """Apply the outage check to the last week already learned, once.
 

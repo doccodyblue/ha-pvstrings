@@ -61,6 +61,14 @@ BUFFER_RETENTION_S = INTERVAL_SECONDS * 2
 #: is zero then too.
 IRRADIANCE_STALE_S = 1800
 
+#: A power entity that has not reported for this long is frozen, not zero.
+#: 5-7 Dec 2026: the MQTT bridge lost WiFi, HA kept both MPPTs at 0 W for two
+#: days and the watchdog wrote that as measurements; the sky map took them as
+#: shadow.  Applied to power only -- SOC and prices legitimately sit still for
+#: hours on write-on-change integrations.  At night a silent power sensor
+#: becomes unknown instead of 0, which darkness classification makes harmless.
+POWER_STALE_S = 900
+
 
 def _usable_pair(in_w: float | None, out_w: float | None) -> bool:
     """Is this interval an efficiency observation at all?
@@ -74,6 +82,14 @@ def _usable_pair(in_w: float | None, out_w: float | None) -> bool:
     if in_w is None or out_w is None:
         return False
     return in_w > 0.0 and out_w >= 0.0
+
+
+def _last_reported(state: Any) -> float | None:
+    """Epoch of the entity's last write, changed or not; None if HA has none."""
+    if state is None:
+        return None
+    reported = getattr(state, "last_reported", None) or state.last_updated
+    return reported.timestamp()
 
 
 def _numeric(state: Any) -> float | None:
@@ -105,6 +121,9 @@ class CollectorStats:
     write_errors: int = 0
     last_error: str | None = None
     coverage_last: dict[str, float] = field(default_factory=dict)
+    #: string_id -> epoch of the last report of its power entity, for strings
+    #: whose entity is currently stale.  Read by the data-problem sensor.
+    stale_since: dict[str, float] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -116,6 +135,7 @@ class CollectorStats:
             "write_errors": self.write_errors,
             "last_error": self.last_error,
             "coverage_last": dict(self.coverage_last),
+            "stale_since": dict(self.stale_since),
         }
 
 
@@ -136,6 +156,18 @@ class Collector:
         self._unsubscribes: list[Callable[[], None]] = []
         self._cancel_flush: Callable[[], None] | None = None
         self._running = False
+        # Power entities whose frozen value must not be snapshotted, mapped to
+        # the strings they belong to (stats are per string).
+        self._power_entities: dict[str, list[str]] = {}
+        for string in plant.strings:
+            for entity_id in (string.power_entity, string.mppt_output_entity):
+                if entity_id:
+                    self._power_entities.setdefault(entity_id, []).append(
+                        string.string_id
+                    )
+        for group in plant.groups:
+            if group.ac_power_entity:
+                self._power_entities.setdefault(group.ac_power_entity, [])
 
     # ------------------------------------------------------------------ #
     # lifecycle
@@ -206,7 +238,11 @@ class Collector:
             if new_state is not None
             else event.time_fired.timestamp()
         )
-        buffer.add(stamp, _numeric(new_state))
+        value = _numeric(new_state)
+        buffer.add(stamp, value)
+        if value is not None:
+            for string_id in self._power_entities.get(entity_id, ()):
+                self.stats.stale_since.pop(string_id, None)
         self.stats.events_seen += 1
 
     @callback
@@ -219,7 +255,28 @@ class Collector:
         """
         stamp = dt_util.utcnow().timestamp()
         for entity_id, buffer in self._buffers.items():
-            buffer.add(stamp, _numeric(self.hass.states.get(entity_id)))
+            state = self.hass.states.get(entity_id)
+            strings = self._power_entities.get(entity_id)
+            if strings is not None:
+                reported = _last_reported(state)
+                stale = reported is not None and stamp - reported > POWER_STALE_S
+                silent = stale or _numeric(state) is None
+                since = (
+                    reported
+                    if stale
+                    else (state.last_changed.timestamp() if state else stamp)
+                )
+                for string_id in strings:
+                    if silent:
+                        self.stats.stale_since.setdefault(string_id, since)
+                    else:
+                        self.stats.stale_since.pop(string_id, None)
+                if stale:
+                    # Unknown, not the frozen value: integrate() skips pairs
+                    # with a None side, so this becomes a coverage gap.
+                    buffer.add(stamp, None)
+                    continue
+            buffer.add(stamp, _numeric(state))
         self.stats.watchdog_ticks += 1
 
     # ------------------------------------------------------------------ #

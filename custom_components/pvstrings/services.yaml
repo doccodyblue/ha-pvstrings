@@ -26,6 +26,27 @@ purge:
         config_entry:
           integration: pvstrings
 
+mark_outage:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: pvstrings
+    start:
+      required: true
+      selector:
+        datetime:
+    end:
+      required: true
+      selector:
+        datetime:
+    string_ids:
+      required: false
+      selector:
+        text:
+          multiple: true
+
 clear_price_history:
   fields:
     config_entry_id:

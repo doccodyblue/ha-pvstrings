@@ -545,6 +545,11 @@
       "wmape_chain_7d": {
         "name": "Chain error 7 days"
       }
+    },
+    "binary_sensor": {
+      "data_problem": {
+        "name": "Data problem"
+      }
     }
   },
   "services": {
@@ -687,6 +692,28 @@
         "config_entry_id": {
           "name": "Plant",
           "description": "Which plant's trial to report."
+        }
+      }
+    },
+    "mark_outage": {
+      "name": "Mark outage",
+      "description": "Exclude a window in which strings did not really measure — a frozen sensor, a dead bridge — from learning and from the accuracy figures. Removes the window's sky-map observations and refits the map. Measurements are kept, only marked.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Plant",
+          "description": "Which plant."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Start of the outage, local time."
+        },
+        "end": {
+          "name": "End",
+          "description": "End of the outage, local time. At most 31 days after the start."
+        },
+        "string_ids": {
+          "name": "Strings (optional)",
+          "description": "String names or IDs. Leave empty for all strings."
         }
       }
     },

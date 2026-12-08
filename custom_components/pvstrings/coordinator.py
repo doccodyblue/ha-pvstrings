@@ -1865,6 +1865,34 @@ class PvStringsCoordinator(DataUpdateCoordinator[PvStringsData]):
         async with self.state_lock:
             return await self.hass.async_add_executor_job(_rebase)
 
+    async def async_mark_outage(
+        self, string_ids: list[str], start_ts: int, end_ts: int
+    ) -> dict[str, int]:
+        """Censor a known outage window; see ``ForecastEngine.mark_outage``."""
+        now_ts = int(dt_util.utcnow().timestamp())
+
+        def _mark() -> dict[str, int]:
+            counts = self.engine.mark_outage(string_ids, start_ts, end_ts)
+            _LOGGER.info(
+                "pvstrings: outage marked for %s, %s..%s: %s",
+                ", ".join(string_ids),
+                start_ts,
+                end_ts,
+                counts,
+            )
+            if counts["shading_rows_removed"]:
+                # Both branches read the one map (see async_rebase_periods).
+                self.engine.fit_shading(now_ts, force=True)
+                if self.shadow is not None:
+                    self.shadow.fit_shading(now_ts, force=True)
+            return counts
+
+        # Same lock as the learn pass; the refresh happens outside it.
+        async with self.state_lock:
+            counts = await self.hass.async_add_executor_job(_mark)
+        await self.async_request_refresh()
+        return counts
+
     async def async_reset_learning(self, string_id: str | None = None) -> None:
         """Discard learned corrections -- one string's, or everything.
 

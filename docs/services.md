@@ -11,6 +11,7 @@
 | `pvstrings.rebase_shading` | Carry a string's shading observations over to a geometry corrected before v1.26.1 |
 | `pvstrings.reset_learning` | Drop all learned corrections, keep measurements |
 | `pvstrings.purge` | Delete raw 5-minute data past the retention period |
+| `pvstrings.mark_outage` | Exclude a window in which strings did not really measure (frozen sensor, dead bridge) from learning and the accuracy figures, and remove its sky-map observations. `start`, `end`, optional `string_ids` (names or IDs). A sensor that stops reporting is already recorded as unknown on its own; this is for windows recorded before that, or outages the sensor did not show |
 | `pvstrings.get_day` | One past day: forecast, day-ahead, baseline and measurement per hour, plus five-minute power (response only) |
 | `pvstrings.get_weeks` | Day-ahead error week by week, against the baseline without learning (response only) |
 | `pvstrings.backfill_irradiance_check` | Pair past irradiance readings with a reanalysis archive, to check the sensor |

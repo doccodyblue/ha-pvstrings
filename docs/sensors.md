@@ -19,6 +19,7 @@ Per plant:
 | Savings today / month / total | measured energy, not forecast |
 | Amortisation | progress, months remaining, target date |
 | Model observations, collector coverage | diagnostic |
+| Data problem (binary) | on while a string's power sensor has stopped reporting or is unavailable for 15 minutes in daylight; `silent_strings` names them — hang a notification on it |
 
 Per string: forecast today / remaining / tomorrow, potential this hour, produced
 today.

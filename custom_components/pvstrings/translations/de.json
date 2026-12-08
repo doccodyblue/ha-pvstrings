@@ -545,6 +545,11 @@
       "wmape_chain_7d": {
         "name": "Kettenfehler 7 Tage"
       }
+    },
+    "binary_sensor": {
+      "data_problem": {
+        "name": "Datenproblem"
+      }
     }
   },
   "services": {
@@ -687,6 +692,28 @@
         "config_entry_id": {
           "name": "Anlage",
           "description": "Welcher Versuch berichtet wird."
+        }
+      }
+    },
+    "mark_outage": {
+      "name": "Ausfall markieren",
+      "description": "Schließt ein Zeitfenster, in dem Stränge nicht wirklich gemessen haben — eingefrorener Sensor, tote Bridge —, vom Lernen und von den Genauigkeitszahlen aus. Entfernt die Himmelskarten-Beobachtungen des Fensters und passt die Karte neu an. Messwerte bleiben erhalten, sie werden nur markiert.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage",
+          "description": "Welche Anlage."
+        },
+        "start": {
+          "name": "Beginn",
+          "description": "Beginn des Ausfalls, Ortszeit."
+        },
+        "end": {
+          "name": "Ende",
+          "description": "Ende des Ausfalls, Ortszeit. Höchstens 31 Tage nach dem Beginn."
+        },
+        "string_ids": {
+          "name": "Stränge (optional)",
+          "description": "Strangnamen oder IDs. Leer lassen für alle Stränge."
         }
       }
     },

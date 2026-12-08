@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A power sensor that stops reporting is no longer learned as zero.** When
+  a bridge or integration dies, Home Assistant keeps showing the last value;
+  PV Strings recorded that frozen value as a measurement — two days of 0 W on
+  the reference plant, which the sky map took as shadow. A string power sensor
+  silent for 15 minutes is now recorded as unknown.
+
+### Added
+
+- **Data problem sensor.** A binary sensor that turns on while a string's power
+  sensor is silent or unavailable in daylight, with the affected strings as an
+  attribute — for a notification.
+- **`pvstrings.mark_outage` service** to exclude a known outage window from
+  learning and the accuracy figures, and remove its sky-map observations.
+
 ## v1.28.0 — 2026-11-20
 
 ### Added

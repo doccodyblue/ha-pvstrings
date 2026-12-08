@@ -104,6 +104,7 @@ from .const import (
     SERVICE_GET_DAY,
     SERVICE_GET_WEEKS,
     ATTR_DATE,
+    SERVICE_MARK_OUTAGE,
     SERVICE_PURGE,
     SERVICE_RECALCULATE,
     SERVICE_RESET_LEARNING,
@@ -132,7 +133,7 @@ from .core.weather import effective_model
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 type PvStringsConfigEntry = ConfigEntry[PvStringsCoordinator]
 
@@ -168,6 +169,18 @@ CLEAR_PRICES_SCHEMA = ENTRY_SERVICE_SCHEMA.extend(
 )
 
 GET_DAY_SCHEMA = ENTRY_SERVICE_SCHEMA.extend({vol.Required(ATTR_DATE): cv.date})
+
+#: A known outage window: the detectors cannot judge a frozen 0 W on a dull
+#: day, the owner can.  Bounded to a month -- longer is a misconfiguration,
+#: not an outage.
+MARK_OUTAGE_SCHEMA = ENTRY_SERVICE_SCHEMA.extend(
+    {
+        vol.Required("start"): cv.datetime,
+        vol.Required("end"): cv.datetime,
+        vol.Optional("string_ids"): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
+MARK_OUTAGE_MAX_DAYS = 31
 
 RESET_LEARNING_SCHEMA = ENTRY_SERVICE_SCHEMA.extend(
     {vol.Optional(ATTR_STRING_ID): cv.string}
@@ -590,6 +603,31 @@ def _async_register_services(hass: HomeAssistant) -> None:
             raise ServiceValidationError(f"unknown string: {string_id}")
         await coordinator.async_reset_learning(string_id)
 
+    async def _mark_outage(call: ServiceCall) -> dict[str, Any]:
+        coordinator = _coordinator_for(hass, call.data[ATTR_CONFIG_ENTRY_ID])
+        known = {s.string_id: s.name for s in coordinator.plant.strings}
+        by_name = {name: sid for sid, name in known.items()}
+        wanted = call.data.get("string_ids") or list(known)
+        string_ids = []
+        for item in wanted:
+            sid = item if item in known else by_name.get(item)
+            if sid is None:
+                raise ServiceValidationError(f"unknown string: {item}")
+            string_ids.append(sid)
+        start = dt_util.as_utc(dt_util.as_local(call.data["start"]))
+        end = dt_util.as_utc(dt_util.as_local(call.data["end"]))
+        if end <= start:
+            raise ServiceValidationError("end must be after start")
+        if end - start > timedelta(days=MARK_OUTAGE_MAX_DAYS):
+            raise ServiceValidationError(
+                f"window longer than {MARK_OUTAGE_MAX_DAYS} days"
+            )
+        return dict(
+            await coordinator.async_mark_outage(
+                string_ids, int(start.timestamp()), int(end.timestamp())
+            )
+        )
+
     async def _clear_prices(call: ServiceCall) -> None:
         coordinator = _coordinator_for(hass, call.data[ATTR_CONFIG_ENTRY_ID])
         day = call.data[ATTR_FROM_DATE]
@@ -866,6 +904,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_PURGE, _purge, schema=ENTRY_SERVICE_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_MARK_OUTAGE,
+        _mark_outage,
+        schema=MARK_OUTAGE_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN, SERVICE_CLEAR_PRICES, _clear_prices, schema=CLEAR_PRICES_SCHEMA
