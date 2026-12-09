@@ -272,7 +272,7 @@
             "inverter_max_ac_w": "Das technische AC-Maximum laut Wechselrichter-Datenblatt, z. B. 2400 W. NICHT die gesetzliche Einspeisegrenze wie 800 W. Wird nur gebraucht, um ein relatives Limit in Prozent in Watt umzurechnen.",
             "limit_abs_entity": "Entität mit dem gesetzten Limit in Watt, z. B. das absolute Limit von OpenDTU. Hat Vorrang vor dem relativen Limit.",
             "fixed_limit_w": "Nur für Anlagen, deren **gemessene** Leistung selbst gekappt wird — ein netzgekoppelter Wechselrichter, der dauerhaft auf 800 W steht, mit den Strang-Sensoren hinter dieser Grenze. Leer lassen, wenn die Grenze hinter einem Akku sitzt: Tracker, die DC vor dem Akku messen, erzeugen legal mehr, und jedes solche Intervall würde als gedrosselt zensiert — das kostet genau die besten Beobachtungen. Gilt zusätzlich zu den Limit-Entitäten — der niedrigere Wert zählt.",
-            "battery_coupled": "Der Wechselrichter drosselt, sobald der Speicher voll ist. Nutzt den Batterie-Ladestand aus den Optionen.",
+            "battery_coupled": "Der Wechselrichter drosselt, sobald der Speicher voll ist. Nutzt den eigenen Akku-Ladestand der Gruppe (unten), sonst den der Anlage aus den Optionen.",
             "soc_limit": "Oberhalb dieses Ladestands gilt der Speicher als voll; gedrosselte Leistung wird dann als Abregelung gewertet.",
             "group_soc_entity": "Ladestand des Akkus, den diese Gruppe lädt. Nur nötig, wenn die Anlage mehr als einen Akku hat, z. B. ein Hybrid-Wechselrichter neben einem Laderegler. Leer: Es gilt der Akku-Ladestand der Anlage aus den Optionen der Integration.",
             "output_path": "Wohin die DC-Prognose dieser Gruppe umgerechnet wird. „Keine Umrechnung“ lässt alles exakt wie bisher."
@@ -296,7 +296,7 @@
             "inverter_max_ac_w": "Das technische AC-Maximum laut Wechselrichter-Datenblatt, z. B. 2400 W. NICHT die gesetzliche Einspeisegrenze wie 800 W — die gehört ins feste Limit darunter. Wird nur gebraucht, um ein relatives Limit in Prozent in Watt umzurechnen.",
             "limit_abs_entity": "Entität mit dem gesetzten Limit in Watt, z. B. das absolute Limit von OpenDTU. Hat Vorrang vor dem relativen Limit.",
             "fixed_limit_w": "Eine dauerhaft im Wechselrichter eingestellte Obergrenze, z. B. die gesetzlichen 800 W eines Balkonkraftwerks. Gilt zusätzlich zu den Limit-Entitäten — der niedrigere Wert zählt.",
-            "battery_coupled": "Der Wechselrichter drosselt, sobald der Speicher voll ist. Nutzt den Batterie-Ladestand aus den Optionen.",
+            "battery_coupled": "Der Wechselrichter drosselt, sobald der Speicher voll ist. Nutzt den eigenen Akku-Ladestand der Gruppe (unten), sonst den der Anlage aus den Optionen.",
             "soc_limit": "Oberhalb dieses Ladestands gilt der Speicher als voll; gedrosselte Leistung wird dann als Abregelung gewertet.",
             "group_soc_entity": "Ladestand des Akkus, den diese Gruppe lädt. Nur nötig, wenn die Anlage mehr als einen Akku hat, z. B. ein Hybrid-Wechselrichter neben einem Laderegler. Leer: Es gilt der Akku-Ladestand der Anlage aus den Optionen der Integration.",
             "output_path": "Wohin die DC-Prognose dieser Gruppe umgerechnet wird. „Keine Umrechnung“ lässt alles exakt wie bisher."
@@ -337,6 +337,7 @@
             "ack_fixed_limit_with_battery": "Das feste Limit kappt wirklich das, was die Strang-Sensoren messen. Bei einer speichergekoppelten Anlage messen die Tracker meist DC vor dem Akku, wo die Erzeugung das Limit völlig legal überschreitet — und jedes solche Intervall würde als gedrosselt zensiert",
             "ack_storage_without_battery": "Diese Gruppe lädt einen Akku, aber der Wechselrichter drosselt nicht, wenn der Akku voll ist. Andernfalls den Dialog verlassen und „Speichergekoppelt“ einschalten — sonst wird ein voller Akku als schwacher Strang gelernt",
             "ack_battery_without_soc": "Für diese Gruppe ist kein Akku-Ladestand konfiguriert, weder hier noch für die Anlage. Damit lässt sich die Speicherkopplung nicht auswerten und sie bewirkt nichts. Oben den eigenen Sensor der Gruppe wählen oder den Anlagen-Sensor in den Optionen der Integration setzen",
+            "ack_group_soc_unused": "Diese Gruppe hat einen eigenen Akku-Sensor, ist aber nicht speichergekoppelt. Der Sensor wird dann nie gelesen. Andernfalls zurückgehen und „Speichergekoppelt“ einschalten oder den Sensor leeren",
             "ack_limit_unit_relative": "Diese Entität meldet wirklich einen Prozentwert der Wechselrichter-Nennleistung. Genau so wird sie gelesen: bei 1600 W Nennleistung wird aus einem Messwert von 800 eine Grenze von 12,8 kW, die nie erreicht wird — es wird nie eine Stunde zensiert",
             "ack_limit_unit_absolute": "Diese Entität meldet wirklich Watt. Genau so wird sie gelesen: aus einem Messwert von 50 wird eine Grenze von 50 W, die fast jede Stunde des Tages zensiert"
           }

@@ -235,6 +235,7 @@ class TestConcernsReachTheUser:
             "fixed_limit_with_battery",
             "storage_without_battery",
             "battery_without_soc",
+            "group_soc_unused",
             "limit_unit_relative",
             "limit_unit_absolute",
         ),

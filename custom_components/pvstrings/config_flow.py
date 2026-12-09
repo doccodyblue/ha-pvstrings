@@ -681,6 +681,7 @@ CONCERN_POWER_MISSING = "power_entity_missing"
 CONCERN_FIXED_LIMIT_BATTERY = "fixed_limit_with_battery"
 CONCERN_STORAGE_WITHOUT_BATTERY = "storage_without_battery"
 CONCERN_BATTERY_WITHOUT_SOC = "battery_without_soc"
+CONCERN_GROUP_SOC_UNUSED = "group_soc_unused"
 CONCERN_LIMIT_UNIT_RELATIVE = "limit_unit_relative"
 CONCERN_LIMIT_UNIT_ABSOLUTE = "limit_unit_absolute"
 CONCERN_POWER_HAS_OTHER_ROLE = "power_entity_has_other_role"
@@ -814,6 +815,12 @@ def group_concerns(
         configured = {**entry.data, **entry.options}
         if not configured.get(CONF_BATTERY_SOC):
             concerns.append(CONCERN_BATTERY_WITHOUT_SOC)
+
+    # The group's own sensor is only read by the full-battery rule, which only
+    # runs for a battery-coupled group.  Picked without the coupling it is
+    # collected and then ignored, and the owner believes it is in effect.
+    if data.get(CONF_GROUP_SOC) and not battery_coupled:
+        concerns.append(CONCERN_GROUP_SOC_UNUSED)
 
     relative = data.get(CONF_LIMIT_ENTITY)
     if relative:

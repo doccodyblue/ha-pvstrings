@@ -73,6 +73,35 @@ class TestStore:
         store.upsert_group_state([(NOON, "a", None)])
         assert store.group_soc_series("a", NOON, NOON + HOUR) == {NOON: 55.0}
 
+    def test_a_fresh_reading_replaces_the_old_one(self, store: Store):
+        store.upsert_group_state([(NOON, "a", 55.0)])
+        store.upsert_group_state([(NOON, "a", 80.0)])
+        assert store.group_soc_series("a", NOON, NOON + HOUR) == {NOON: 80.0}
+
+    def test_a_v15_database_gains_the_table_and_keeps_its_rows(self, tmp_path):
+        """The table comes from _SCHEMA on connect; nothing existing is touched."""
+        import sqlite3
+
+        path = tmp_path / "v15.db"
+        seeded = Store(path)
+        seeded.connect()
+        seeded.upsert_plant_state([(NOON, 42.0, 0.0, 0.0, 400.0, None, None)])
+        seeded.close()
+        conn = sqlite3.connect(path)
+        conn.execute("DROP TABLE group_state_5min")
+        conn.execute("PRAGMA user_version = 15")
+        conn.commit()
+        conn.close()
+
+        store = Store(path)
+        store.connect()
+        try:
+            assert store.battery_soc_series(NOON, NOON + HOUR) == {NOON: 42.0}
+            store.upsert_group_state([(NOON, "a", 70.0)])
+            assert store.group_soc_series("a", NOON, NOON + HOUR) == {NOON: 70.0}
+        finally:
+            store.close()
+
     def test_raw_rows_age_out_with_compaction(self, store: Store):
         old = NOON - 200 * 86400
         store.upsert_group_state([(old, "a", 50.0), (NOON, "a", 60.0)])

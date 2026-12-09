@@ -1540,7 +1540,14 @@ class Store:
             return rows
 
     def upsert_group_state(self, rows: Iterable[tuple[Any, ...]]) -> None:
-        """``(ts, group_id, soc)``, merged like the plant state."""
+        """``(ts, group_id, soc)``, merged like the plant state.
+
+        A NULL never overwrites a reading: an interval is written a second
+        time after a restart, from empty buffers, and erasing the first
+        write's value there costs a real observation.  The price is that a
+        sensor swapped mid-interval can leave the old sensor's value on that
+        one interval -- a reading of the battery all the same.
+        """
         payload = list(rows)
         if not payload:
             return
