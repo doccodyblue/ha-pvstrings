@@ -106,6 +106,7 @@ from .const import (
     CONF_RAIN_ENTITY,
     CONF_RETENTION_DAYS,
     CONF_SOC_LIMIT,
+    CONF_GROUP_SOC,
     CONF_STRING_EFFICIENCY,
     CONF_SYSTEM_EFFICIENCY,
     CONF_TEMP_COEFF,
@@ -484,6 +485,9 @@ def group_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_SOC_LIMIT, default=values.get(CONF_SOC_LIMIT, 100)
             ): _number(0, 100, 1, "%"),
+            _optional(CONF_GROUP_SOC, values.get(CONF_GROUP_SOC)): EntitySelector(
+                EntitySelectorConfig(domain=["sensor"], device_class=["battery"])
+            ),
             vol.Required(
                 CONF_OUTPUT_PATH,
                 default=values.get(CONF_OUTPUT_PATH, OUTPUT_PATH_NONE),
@@ -801,11 +805,12 @@ def group_concerns(
     if data.get(CONF_OUTPUT_PATH) == OUTPUT_PATH_STORAGE and not battery_coupled:
         concerns.append(CONCERN_STORAGE_WITHOUT_BATTERY)
 
-    # Battery coupling is evaluated from the plant-level state of charge, which
-    # lives in the options flow -- a different dialog, so the two are easy to
-    # get out of step.  Without it ``full_battery_binding`` returns "unknown"
-    # for every hour and the coupling does nothing at all.
-    if battery_coupled and entry is not None:
+    # Battery coupling is evaluated from the group's own state of charge or,
+    # without one, the plant-level one, which lives in the options flow -- a
+    # different dialog, so the two are easy to get out of step.  Without
+    # either ``full_battery_binding`` returns "unknown" for every hour and the
+    # coupling does nothing at all.
+    if battery_coupled and not data.get(CONF_GROUP_SOC) and entry is not None:
         configured = {**entry.data, **entry.options}
         if not configured.get(CONF_BATTERY_SOC):
             concerns.append(CONCERN_BATTERY_WITHOUT_SOC)

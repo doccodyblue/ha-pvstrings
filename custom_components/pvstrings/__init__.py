@@ -81,6 +81,7 @@ from .const import (
     CONF_RAIN_ENTITY,
     CONF_RETENTION_DAYS,
     CONF_SOC_LIMIT,
+    CONF_GROUP_SOC,
     CONF_STRING_EFFICIENCY,
     CONF_SYSTEM_EFFICIENCY,
     CONF_TEMP_COEFF,
@@ -253,6 +254,7 @@ def build_plant_config(hass: HomeAssistant, entry: ConfigEntry) -> PlantConfig:
                     fixed_limit_w=data.get(CONF_FIXED_LIMIT) or None,
                     battery_coupled=bool(data.get(CONF_BATTERY_COUPLED, False)),
                     soc_limit_pct=float(data.get(CONF_SOC_LIMIT, 100.0)),
+                    battery_soc_entity=data.get(CONF_GROUP_SOC) or None,
                     output_path=data.get(CONF_OUTPUT_PATH, OUTPUT_PATH_NONE),
                     inverter_model=data.get(CONF_INVERTER_MODEL) or None,
                     # JSON round trip turns tuples into lists; normalise back.

@@ -130,6 +130,7 @@ async def async_get_config_entry_diagnostics(
                     "name": group.name,
                     "has_limit": group.has_limit,
                     "battery_coupled": group.battery_coupled,
+                    "battery_soc_entity": group.battery_soc_entity,
                     "inverter_max_ac_w": group.inverter_max_ac_w,
                     "fixed_limit_w": group.fixed_limit_w,
                     "output_path": group.output_path,

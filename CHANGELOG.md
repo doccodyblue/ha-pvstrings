@@ -12,6 +12,12 @@
 
 ### Added
 
+- **One battery per curtailment group.** A curtailment group can name its own
+  battery state-of-charge sensor. A site with a hybrid inverter next to a
+  charge controller has two batteries that fill at different times; judging
+  one inverter by the other battery censored bright hours that were never
+  held back. Groups without their own sensor use the plant battery as before.
+  Database schema 16 adds `group_state_5min`; nothing existing is migrated.
 - **Data problem sensor.** A binary sensor that turns on while a string's power
   sensor is silent or unavailable in daylight, with the affected strings as an
   attribute — for a notification.

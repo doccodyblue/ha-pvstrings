@@ -1373,6 +1373,10 @@ class PvStringsCoordinator(DataUpdateCoordinator[PvStringsData]):
                     ("Batterieleistung", state.battery_power_entity),
                     ("Netzleistung", state.grid_power_entity),
                     ("Hausverbrauch", state.house_load_entity),
+                    *(
+                        (f"Batterie-SOC {group.name}", group.battery_soc_entity)
+                        for group in self.plant.groups
+                    ),
                 )
                 if entity
             },

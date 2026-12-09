@@ -152,6 +152,12 @@ class CurtailmentGroup:
     fixed_limit_w: float | None = None
     battery_coupled: bool = False
     soc_limit_pct: float = 100.0
+    #: This group's own battery.  A site with two batteries -- one behind a
+    #: charge controller, one inside a hybrid inverter -- fills them at
+    #: different times, and judging one inverter by the other's state of
+    #: charge censors bright hours that were never held back.  None: the
+    #: plant-level state of charge applies, as it always did.
+    battery_soc_entity: str | None = None
     #: Conversion layer (upgrade.md).  "none" = no conversion, no new
     #: entities -- the pre-conversion behaviour, and the default for every
     #: existing installation.  Loading stays permissive: hard rules (nameplate
@@ -474,6 +480,7 @@ class PlantConfig:
                     # Measured AC: collected as the far side of the inverter
                     # stage.  Not read by the forecast.
                     group.ac_power_entity,
+                    group.battery_soc_entity,
                 )
                 if e
             )

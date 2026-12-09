@@ -1813,18 +1813,26 @@ class ForecastEngine:
         state of charge betrays it.
         """
         out: dict[str, dict[int, bool | None]] = {}
-        # The plant's battery.  One battery per site is every installation we
-        # have seen; a site with one battery per inverter would need per-group
-        # SOC collection -- worth revisiting before that stops being true.
-        soc = (
-            self.store.battery_soc_series(*self._binding_span(rows))
-            if any(group.battery_coupled for group in self.plant.groups)
+        # A group with its own battery is judged by that battery; every other
+        # battery-coupled group by the plant's.  A site with a charge
+        # controller on one battery and a hybrid inverter on another fills the
+        # two at different times.
+        coupled = [group for group in self.plant.groups if group.battery_coupled]
+        span = self._binding_span(rows) if coupled else None
+        plant_soc = (
+            self.store.battery_soc_series(*span)
+            if any(not group.battery_soc_entity for group in coupled)
             else {}
         )
         for group in self.plant.groups:
             members = self.plant.strings_in_group(group.group_id)
             if not members:
                 continue
+            soc = (
+                self.store.group_soc_series(group.group_id, *span)
+                if group.battery_coupled and group.battery_soc_entity
+                else plant_soc
+            )
             stamps: set[int] = set()
             for member in members:
                 stamps |= set(rows.get(member.string_id, {}))

@@ -264,6 +264,7 @@
             "fixed_limit_w": "Fixed limit in W (0 = none)",
             "battery_coupled": "Battery coupled",
             "soc_limit": "State of charge at which charging stops",
+            "group_soc_entity": "Own battery state of charge (optional)",
             "output_path": "Output path"
           },
           "data_description": {
@@ -273,6 +274,7 @@
             "fixed_limit_w": "Only for plants whose *measured* power is itself capped -- a grid-tied inverter permanently set to 800 W, with the string sensors behind that cap. Leave empty when the cap sits behind a battery: trackers measuring DC before the battery legitimately produce more, and every such interval would be censored as curtailed, which costs exactly the best observations. Applies on top of the limit entities -- the lower value wins.",
             "battery_coupled": "The inverter throttles once the battery is full. Uses the plant-level battery state of charge from the options.",
             "soc_limit": "Above this state of charge the battery counts as full, and throttled output is treated as curtailment.",
+            "group_soc_entity": "The state of charge of the battery this group charges. Set it when the site has more than one battery, e.g. a hybrid inverter next to a charge controller. Empty: the plant's battery state of charge from the integration options applies.",
             "output_path": "What this group's DC forecast should be converted into. 'No conversion' keeps everything exactly as before."
           }
         },
@@ -286,6 +288,7 @@
             "fixed_limit_w": "Fixed limit in W (0 = none)",
             "battery_coupled": "Battery coupled",
             "soc_limit": "State of charge at which charging stops",
+            "group_soc_entity": "Own battery state of charge (optional)",
             "output_path": "Output path"
           },
           "data_description": {
@@ -295,6 +298,7 @@
             "fixed_limit_w": "A cap configured permanently in the inverter, e.g. the legal 800 W of a balcony plant. Applies on top of the limit entities -- the lower value wins.",
             "battery_coupled": "The inverter throttles once the battery is full. Uses the plant-level battery state of charge from the options.",
             "soc_limit": "Above this state of charge the battery counts as full, and throttled output is treated as curtailment.",
+            "group_soc_entity": "The state of charge of the battery this group charges. Set it when the site has more than one battery, e.g. a hybrid inverter next to a charge controller. Empty: the plant's battery state of charge from the integration options applies.",
             "output_path": "What this group's DC forecast should be converted into. 'No conversion' keeps everything exactly as before."
           }
         },
@@ -332,7 +336,7 @@
           "data": {
             "ack_fixed_limit_with_battery": "The fixed limit really does cap what the string sensors measure. On a battery-coupled plant the trackers usually measure DC before the battery, where production legitimately exceeds the limit — and every such interval would be censored as curtailed",
             "ack_storage_without_battery": "This group feeds a battery but the inverter does not throttle when that battery is full. Otherwise leave the dialog and switch on 'Battery coupled' — without it, a full battery is learned as a weak string",
-            "ack_battery_without_soc": "No battery state of charge is configured for this plant, so battery coupling cannot be evaluated and does nothing. The sensor is set in the integration's options, not here",
+            "ack_battery_without_soc": "No battery state of charge is configured, neither on this group nor for the plant, so battery coupling cannot be evaluated and does nothing. Pick the group's own sensor above or set the plant sensor in the integration options",
             "ack_limit_unit_relative": "This entity really reports a percentage of the inverter's rating. It is read as one: at a 1600 W rating, a reading of 800 becomes a 12.8 kW ceiling that nothing ever reaches, and no hour is ever censored",
             "ack_limit_unit_absolute": "This entity really reports watts. It is read as watts: a reading of 50 becomes a 50 W ceiling and censors almost every hour of the day"
           }

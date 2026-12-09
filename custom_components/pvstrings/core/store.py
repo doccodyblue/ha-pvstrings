@@ -36,7 +36,7 @@ SHADING_THIN_DAYS = 120
 
 _LOGGER = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS string_geometry (
@@ -135,6 +135,18 @@ CREATE TABLE IF NOT EXISTS plant_state_5min (
     -- market state and is stored as it arrived.
     import_price_per_kwh REAL,
     export_price_per_kwh REAL
+);
+
+-- A curtailment group's own battery, where it has one.  Kept apart from
+-- plant_state_5min: a site with one battery per inverter has as many of
+-- these as groups, and the plant-level column stays what it always was.
+-- Only read to judge whether a full battery held the group back, so it is
+-- never folded into an aggregate and simply ages out with the raw rows.
+CREATE TABLE IF NOT EXISTS group_state_5min (
+    ts_utc          INTEGER NOT NULL,
+    group_id        TEXT    NOT NULL,
+    battery_soc_pct REAL,
+    PRIMARY KEY (ts_utc, group_id)
 );
 
 CREATE TABLE IF NOT EXISTS plant_hourly (
@@ -1527,6 +1539,37 @@ class Store:
                 rows += cursor.rowcount
             return rows
 
+    def upsert_group_state(self, rows: Iterable[tuple[Any, ...]]) -> None:
+        """``(ts, group_id, soc)``, merged like the plant state."""
+        payload = list(rows)
+        if not payload:
+            return
+        with self._tx() as conn:
+            conn.executemany(
+                """
+                INSERT INTO group_state_5min (ts_utc, group_id, battery_soc_pct)
+                VALUES (?, ?, ?)
+                ON CONFLICT (ts_utc, group_id) DO UPDATE SET
+                    battery_soc_pct =
+                        COALESCE(excluded.battery_soc_pct, battery_soc_pct)
+                """,
+                payload,
+            )
+
+    def group_soc_series(
+        self, group_id: str, start_ts: int, end_ts: int
+    ) -> dict[int, float]:
+        """One group's battery state of charge per five-minute interval."""
+        return {
+            int(row["ts_utc"]): float(row["battery_soc_pct"])
+            for row in self._query(
+                "SELECT ts_utc, battery_soc_pct FROM group_state_5min "
+                "WHERE group_id = ? AND ts_utc >= ? AND ts_utc < ? "
+                "AND battery_soc_pct IS NOT NULL",
+                (group_id, start_ts, end_ts),
+            )
+        }
+
     def battery_soc_series(self, start_ts: int, end_ts: int) -> dict[int, float]:
         """Battery state of charge per five-minute interval.
 
@@ -2689,6 +2732,11 @@ class Store:
                 (raw_cut,),
             )
             deleted["plant_state_5min"] = cur.rowcount
+
+            cur = conn.execute(
+                "DELETE FROM group_state_5min WHERE ts_utc < ?", (raw_cut,)
+            )
+            deleted["group_state_5min"] = cur.rowcount
 
             cur = conn.execute(
                 "DELETE FROM weather_actual_5min WHERE ts_utc < ?", (raw_cut,)

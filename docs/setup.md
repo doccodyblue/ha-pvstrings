@@ -29,6 +29,10 @@ keeps everything on your own machine.
 **2. Add a curtailment group** (optional, one per inverter that can be limited).
 A group carries the limit entity, the inverter nameplate, and optionally the
 battery SOC. Skip this entirely if nothing throttles your inverters.
+A battery-coupled group is judged by the plant's battery state of charge from
+step 4 — unless the site has more than one battery (say a hybrid inverter next
+to a charge controller): then give that group its own *battery state of
+charge* sensor and it is judged by that one alone.
 
 **3. Add one subentry per string.** Name, power sensor, azimuth, tilt, kWp, and
 which curtailment group it belongs to. Each string becomes its own device.

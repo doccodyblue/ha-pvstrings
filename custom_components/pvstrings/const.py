@@ -89,6 +89,8 @@ CONF_INVERTER_MAX_AC: Final = "inverter_max_ac_w"
 CONF_FIXED_LIMIT: Final = "fixed_limit_w"
 CONF_BATTERY_COUPLED: Final = "battery_coupled"
 CONF_SOC_LIMIT: Final = "soc_limit"
+#: The group's own battery state of charge.  Empty: the plant's one applies.
+CONF_GROUP_SOC: Final = "group_soc_entity"
 
 # -- conversion layer (upgrade.md) ------------------------------------------ #
 

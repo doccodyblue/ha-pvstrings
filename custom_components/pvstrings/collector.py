@@ -334,13 +334,19 @@ class Collector:
         try:
             string_rows = self._build_string_rows(window_start, window_end)
             plant_row = self._build_plant_row(window_start, window_end)
+            group_rows = self._build_group_rows(window_start, window_end)
             weather_row = self._build_weather_row(window_start, window_end)
             conversion_rows = self._build_conversion_rows(
                 window_start, window_end, string_rows
             )
 
             await self.hass.async_add_executor_job(
-                self._write, string_rows, plant_row, weather_row, conversion_rows
+                self._write,
+                string_rows,
+                plant_row,
+                weather_row,
+                conversion_rows,
+                group_rows,
             )
         except Exception as err:  # noqa: BLE001 - a bad interval must not kill the loop
             self.stats.write_errors += 1
@@ -361,10 +367,13 @@ class Collector:
         plant_row: tuple[Any, ...] | None,
         weather_row: tuple[Any, ...] | None,
         conversion_rows: list[tuple[Any, ...]] | None = None,
+        group_rows: list[tuple[Any, ...]] | None = None,
     ) -> None:
         self.store.upsert_5min(string_rows)
         if plant_row is not None:
             self.store.upsert_plant_state([plant_row])
+        if group_rows:
+            self.store.upsert_group_state(group_rows)
         if weather_row is not None:
             self.store.upsert_weather_actual([weather_row])
         if conversion_rows:
@@ -636,6 +645,17 @@ class Collector:
         if all(value is None for value in values):
             return None
         return (start, *values)
+
+    def _build_group_rows(self, start: int, end: int) -> list[tuple[Any, ...]]:
+        """``(ts, group_id, soc)`` for every group with its own battery."""
+        rows: list[tuple[Any, ...]] = []
+        for group in self.plant.groups:
+            if not group.battery_soc_entity:
+                continue
+            soc = self._mean_entity(group.battery_soc_entity, start, end)
+            if soc is not None:
+                rows.append((start, group.group_id, soc))
+        return rows
 
     def _reported_recently(self, entity_id: str | None, end: int) -> bool:
         """Whether the entity has spoken within ``IRRADIANCE_STALE_S`` of ``end``.
