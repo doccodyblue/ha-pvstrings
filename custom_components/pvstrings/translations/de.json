@@ -170,7 +170,6 @@
             "curtailment_group_id": "Abregelungsgruppe",
             "temp_coeff": "Temperaturkoeffizient",
             "mount_type": "Montage",
-            "energy_entity": "Energiesensor (nur Gegenprüfung)",
             "string_efficiency": "Abweichender Strang-Wirkungsgrad (0 = Anlagenwert)",
             "max_power_w": "Obergrenze des MPPT-Eingangs in W (0 = keine)",
             "charger_state_entity": "Reglerzustand (optional, z. B. Victron)",
@@ -179,7 +178,6 @@
           "data_description": {
             "kwp": "Summe der Datenblatt-Nennleistungen (STC) der Module an diesem Eingang. DC-Modulleistung — nicht die AC-Leistung des Wechselrichters.",
             "temp_coeff": "Leistungskoeffizient aus dem Moduldatenblatt als Bruch je Kelvin: −0,4 %/K = −0.004.",
-            "energy_entity": "Nur Gegenprüfung; fließt nie in die Prognose ein.",
             "string_efficiency": "Bruch zwischen 0.5 und 1.0, z. B. 0.85. Bei 0 gilt der Anlagenwert.",
             "max_power_w": "Hardware-Grenze dieses einzelnen Tracker-Eingangs, z. B. 430 W je Kanal bei vielen Mikrowechselrichtern. Deckelt die Prognose und markiert Messwerte an der Grenze als zensiert.",
             "charger_state_entity": "Text-Zustand wie Victrons bulk/absorption/float. In absorption oder float gilt die gemessene Leistung als wirksames Limit.",
@@ -198,7 +196,6 @@
             "curtailment_group_id": "Abregelungsgruppe",
             "temp_coeff": "Temperaturkoeffizient",
             "mount_type": "Montage",
-            "energy_entity": "Energiesensor (nur Gegenprüfung)",
             "string_efficiency": "Abweichender Strang-Wirkungsgrad (0 = Anlagenwert)",
             "max_power_w": "Obergrenze des MPPT-Eingangs in W (0 = keine)",
             "charger_state_entity": "Reglerzustand (optional, z. B. Victron)",
@@ -207,7 +204,6 @@
           "data_description": {
             "kwp": "Summe der Datenblatt-Nennleistungen (STC) der Module an diesem Eingang. DC-Modulleistung — nicht die AC-Leistung des Wechselrichters.",
             "temp_coeff": "Leistungskoeffizient aus dem Moduldatenblatt als Bruch je Kelvin: −0,4 %/K = −0.004.",
-            "energy_entity": "Nur Gegenprüfung; fließt nie in die Prognose ein.",
             "string_efficiency": "Bruch zwischen 0.5 und 1.0, z. B. 0.85. Bei 0 gilt der Anlagenwert.",
             "max_power_w": "Hardware-Grenze dieses einzelnen Tracker-Eingangs, z. B. 430 W je Kanal bei vielen Mikrowechselrichtern. Deckelt die Prognose und markiert Messwerte an der Grenze als zensiert.",
             "charger_state_entity": "Text-Zustand wie Victrons bulk/absorption/float. In absorption oder float gilt die gemessene Leistung als wirksames Limit.",

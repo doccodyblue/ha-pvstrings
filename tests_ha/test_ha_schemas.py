@@ -114,7 +114,7 @@ class TestRealInput:
         )
         assert out["kwp"] == 1.8
 
-    def test_string_step_without_optional_energy_entity(self, hass):
+    def test_string_form_no_longer_offers_an_energy_sensor(self, hass):
         out = cf.string_schema(hass, None)(
             {
                 "name": "Strang 3",
@@ -125,6 +125,8 @@ class TestRealInput:
             }
         )
         assert "energy_entity" not in out
+        keys = {str(marker) for marker in cf.string_schema(hass, None).schema}
+        assert "energy_entity" not in keys
 
     def test_group_step(self):
         out = cf.group_schema()(
@@ -176,3 +178,37 @@ class TestSelectorConstraints:
 
     def test_fine_steps_become_any(self):
         assert cf._number(-90, 90, 0.00001, "°").config["step"] == "any"
+
+
+def test_an_entry_saved_with_an_energy_sensor_still_loads():
+    """The field is gone; a string saved with it loads and ignores it."""
+    from types import SimpleNamespace
+
+    from custom_components.pvstrings import build_plant_config
+
+    string = SimpleNamespace(
+        subentry_type="string",
+        title="Strang 1",
+        data={
+            "power_entity": "sensor.s1_power",
+            "energy_entity": "sensor.s1_energy",
+            "azimuth": 180.0,
+            "tilt": 30.0,
+            "kwp": 1.0,
+        },
+    )
+    entry = SimpleNamespace(
+        title="Test",
+        entry_id="e1",
+        data={"latitude": 53.8, "longitude": 9.4},
+        options={},
+        subentries={"s1": string},
+    )
+    fake = SimpleNamespace(
+        config=SimpleNamespace(
+            time_zone="Europe/Berlin", latitude=53.8, longitude=9.4, elevation=5
+        )
+    )
+    plant = build_plant_config(fake, entry)
+    assert [s.power_entity for s in plant.strings] == ["sensor.s1_power"]
+    assert "sensor.s1_energy" not in plant.tracked_entities

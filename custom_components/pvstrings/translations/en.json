@@ -170,7 +170,6 @@
             "curtailment_group_id": "Curtailment group",
             "temp_coeff": "Temperature coefficient",
             "mount_type": "Mounting",
-            "energy_entity": "Energy sensor (cross-check only)",
             "string_efficiency": "String efficiency override (0 = use plant value)",
             "max_power_w": "MPPT input ceiling in W (0 = none)",
             "charger_state_entity": "Charger state (optional, e.g. Victron)",
@@ -179,7 +178,6 @@
           "data_description": {
             "kwp": "Sum of the module datasheet ratings (STC) on this input. This is DC module power -- not the inverter's AC rating.",
             "temp_coeff": "Power coefficient from the module datasheet as a fraction per Kelvin: -0.4 %/K = -0.004.",
-            "energy_entity": "Cross-check only; it never feeds the forecast.",
             "string_efficiency": "Fraction between 0.5 and 1.0, e.g. 0.85. Leave at 0 to inherit the plant value.",
             "max_power_w": "Hardware cap of this single tracker input, e.g. 430 W per channel on many micro-inverters. Caps the forecast and marks measurements at the cap as censored.",
             "charger_state_entity": "A text state such as Victron's bulk/absorption/float. In absorption or float the measured power is treated as the effective limit.",
@@ -198,7 +196,6 @@
             "curtailment_group_id": "Curtailment group",
             "temp_coeff": "Temperature coefficient",
             "mount_type": "Mounting",
-            "energy_entity": "Energy sensor (cross-check only)",
             "string_efficiency": "String efficiency override (0 = use plant value)",
             "max_power_w": "MPPT input ceiling in W (0 = none)",
             "charger_state_entity": "Charger state (optional, e.g. Victron)",
@@ -207,7 +204,6 @@
           "data_description": {
             "kwp": "Sum of the module datasheet ratings (STC) on this input. This is DC module power -- not the inverter's AC rating.",
             "temp_coeff": "Power coefficient from the module datasheet as a fraction per Kelvin: -0.4 %/K = -0.004.",
-            "energy_entity": "Cross-check only; it never feeds the forecast.",
             "string_efficiency": "Fraction between 0.5 and 1.0, e.g. 0.85. Leave at 0 to inherit the plant value.",
             "max_power_w": "Hardware cap of this single tracker input, e.g. 430 W per channel on many micro-inverters. Caps the forecast and marks measurements at the cap as censored.",
             "charger_state_entity": "A text state such as Victron's bulk/absorption/float. In absorption or float the measured power is treated as the effective limit.",

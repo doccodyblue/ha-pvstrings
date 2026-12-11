@@ -74,7 +74,6 @@ from .const import (
     CONF_IMPORT_PRICE_ENTITY,
     CONF_ECONOMICS_MODE,
     CONF_ELEVATION,
-    CONF_ENERGY_ENTITY,
     CONF_FEED_IN,
     CONF_FIXED_LIMIT,
     CONF_FORECAST_MODEL,
@@ -447,9 +446,6 @@ def string_schema(
             vol.Optional(
                 CONF_MOUNT_TYPE, default=values.get(CONF_MOUNT_TYPE, "insulated_back")
             ): _select(tuple(MOUNT_TYPES), "mount_type"),
-            _optional(CONF_ENERGY_ENTITY, values.get(CONF_ENERGY_ENTITY)): EntitySelector(
-                EntitySelectorConfig(domain=["sensor"], device_class=["energy"])
-            ),
             vol.Optional(
                 CONF_STRING_EFFICIENCY, default=values.get(CONF_STRING_EFFICIENCY, 0)
             ): _number(0, 1.0, 0.01),

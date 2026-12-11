@@ -260,8 +260,6 @@ class StringConfig:
     name: str
     power_entity: str
     curtailment_group_id: str | None = None
-    #: Optional cumulative energy entity, used only as a cross-check.
-    energy_entity: str | None = None
     #: Per-string DC-to-AC efficiency override.
     system_efficiency: float | None = None
     #: Hard ceiling of this MPP tracker in watts, if the inverter has one.
@@ -467,8 +465,6 @@ class PlantConfig:
         out: list[str] = []
         for string in self.strings:
             out.append(string.power_entity)
-            if string.energy_entity:
-                out.append(string.energy_entity)
             if string.mppt_output_entity:
                 out.append(string.mppt_output_entity)
         for group in self.groups:

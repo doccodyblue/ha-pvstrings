@@ -58,7 +58,6 @@ CONF_ILLUMINANCE_ENTITY: Final = "illuminance_entity"
 
 CONF_NAME: Final = "name"
 CONF_POWER_ENTITY: Final = "power_entity"
-CONF_ENERGY_ENTITY: Final = "energy_entity"
 CONF_AZIMUTH: Final = "azimuth"
 CONF_TILT: Final = "tilt"
 CONF_KWP: Final = "kwp"

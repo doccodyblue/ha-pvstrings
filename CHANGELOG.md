@@ -24,6 +24,12 @@
 - **`pvstrings.mark_outage` service** to exclude a known outage window from
   learning and the accuracy figures, and remove its sky-map observations.
 
+### Removed
+
+- **The string's energy sensor field.** It was offered as a cross-check but
+  nothing ever read it. Entries saved with one keep loading; the value is
+  ignored and no longer tracked.
+
 ## v1.28.0 — 2026-11-20
 
 ### Added
