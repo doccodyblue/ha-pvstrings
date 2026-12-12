@@ -11,7 +11,7 @@
           "elevation": "Site elevation above sea level",
           "forecast_source": "Irradiance source",
           "forecast_model": "Open-Meteo model",
-          "weather_entity": "Weather entity (fallback source)"
+          "weather_entity": "Weather entity as fallback source (optional)"
         },
         "data_description": {
           "forecast_model": "Recommended: Best match. Open-Meteo then picks the finest regional model for your site and chains coarser models behind it for the later days. Pin a model only if you have compared it against your own measurements: the forecast can only be as good as the model you choose, and learned corrections need a few weeks to settle after a change. If a pinned model has no data for your site, Best match is used instead. Only used while the irradiance source is Open-Meteo.",
@@ -26,9 +26,9 @@
           "price_per_kwh": "Electricity price",
           "feed_in_tariff": "Feed-in tariff",
           "investment_eur": "Investment",
-          "commissioning_date": "Commissioning date",
-          "import_price_entity": "Import price sensor",
-          "export_price_entity": "Feed-in price sensor"
+          "commissioning_date": "Commissioning date (optional)",
+          "import_price_entity": "Import price sensor (optional)",
+          "export_price_entity": "Feed-in price sensor (optional)"
         },
         "data_description": {
           "price_per_kwh": "Per kWh in your currency, e.g. 0.30 -- not in cents.",
@@ -65,12 +65,6 @@
           "entities": "Plant and weather entities",
           "advanced": "Model and collection",
           "forecast": "Location and irradiance source"
-        },
-        "data": {
-          "calibration_trial_enabled": "Run a calibration trial"
-        },
-        "data_description": {
-          "calibration_trial_enabled": "Learn a second model beside the forecast, reading the irradiance sensor through the correction curve the check found, and score it against the published one. Costs a second forecast and a second learn pass per hour, and changes nothing until a criterion says the second model is better. Needs an irradiance sensor and several weeks of evidence."
         }
       },
       "economics": {
@@ -80,9 +74,9 @@
           "price_per_kwh": "Electricity price",
           "feed_in_tariff": "Feed-in tariff",
           "investment_eur": "Investment",
-          "commissioning_date": "Commissioning date",
-          "import_price_entity": "Import price sensor",
-          "export_price_entity": "Feed-in price sensor"
+          "commissioning_date": "Commissioning date (optional)",
+          "import_price_entity": "Import price sensor (optional)",
+          "export_price_entity": "Feed-in price sensor (optional)"
         },
         "data_description": {
           "price_per_kwh": "Per kWh in your currency, e.g. 0.30 -- not in cents.",
@@ -97,18 +91,18 @@
         "title": "Plant and weather entities",
         "description": "All optional. A grid power sensor enables the export-aware savings calculation; a pyranometer or illuminance sensor lets the bias model learn against measured irradiance instead of the forecast's own analysis.",
         "data": {
-          "grid_power_entity": "Grid power (+ import / - export)",
-          "export_limit_w": "Export cap at the grid connection (W)",
-          "house_load_entity": "House load",
-          "battery_soc_entity": "Battery state of charge",
-          "battery_power_entity": "Battery power",
-          "temperature_entity": "Outdoor temperature",
-          "humidity_entity": "Humidity",
-          "wind_speed_entity": "Wind speed",
-          "rain_entity": "Rainfall",
-          "pressure_entity": "Air pressure",
-          "ghi_entity": "Solar irradiance (GHI)",
-          "illuminance_entity": "Illuminance"
+          "grid_power_entity": "Grid power, + import / − export (optional)",
+          "export_limit_w": "Export cap at the grid connection in W (optional)",
+          "house_load_entity": "House load (optional)",
+          "battery_soc_entity": "Battery state of charge (optional)",
+          "battery_power_entity": "Battery power (optional)",
+          "temperature_entity": "Outdoor temperature (optional)",
+          "humidity_entity": "Humidity (optional)",
+          "wind_speed_entity": "Wind speed (optional)",
+          "rain_entity": "Rainfall (optional)",
+          "pressure_entity": "Air pressure (optional)",
+          "ghi_entity": "Solar irradiance GHI (optional)",
+          "illuminance_entity": "Illuminance (optional)"
         },
         "data_description": {
           "grid_power_entity": "Sign convention: positive = importing from the grid, negative = exporting. A reversed sign flips the savings calculation.",
@@ -126,13 +120,15 @@
           "transposition_model": "Transposition model",
           "watchdog_seconds": "Watchdog interval",
           "learning_enabled": "Learn and apply corrections",
-          "retention_days": "Raw data retention"
+          "retention_days": "Raw data retention",
+          "calibration_trial_enabled": "Run a calibration trial"
         },
         "data_description": {
           "learning_enabled": "Off: the forecast falls back to bare physics, and nothing is learned from production -- string corrections, sky map, inverter curve. Hours that pass while it is off are skipped for good; nothing learned before is deleted. Use it while the plant is being worked on. The irradiance forecast correction keeps learning, since it compares against the sensor, not the strings.",
           "albedo": "Fraction 0-1: 0.2 is grass, 0.8 is fresh snow.",
           "system_efficiency": "Fraction 0-1, e.g. 0.90 -- cable, inverter and soiling losses. Not a percentage.",
-          "retention_days": "Only the 5-minute raw rows are purged; hourly aggregates and geometry history are kept."
+          "retention_days": "Only the 5-minute raw rows are purged; hourly aggregates and geometry history are kept.",
+          "calibration_trial_enabled": "Learn a second model beside the forecast, reading the irradiance sensor through the correction curve the check found, and score it against the published one. Costs a second forecast and a second learn pass per hour, and changes nothing until a criterion says the second model is better. Needs an irradiance sensor and several weeks of evidence."
         }
       },
       "forecast": {
@@ -143,7 +139,7 @@
           "elevation": "Site elevation above sea level",
           "forecast_source": "Irradiance source",
           "forecast_model": "Open-Meteo model",
-          "weather_entity": "Weather entity (fallback source)"
+          "weather_entity": "Weather entity as fallback source (optional)"
         },
         "data_description": {
           "forecast_model": "Recommended: Best match. Open-Meteo then picks the finest regional model for your site and chains coarser models behind it for the later days. Pin a model only if you have compared it against your own measurements: the forecast can only be as good as the model you choose, and learned corrections need a few weeks to settle after a change. If a pinned model has no data for your site, Best match is used instead. Only used while the irradiance source is Open-Meteo.",
@@ -174,7 +170,7 @@
             "mount_type": "Mounting",
             "string_efficiency": "String efficiency override (0 = use plant value)",
             "max_power_w": "MPPT input ceiling in W (0 = none)",
-            "charger_state_entity": "Charger state (optional, e.g. Victron)",
+            "charger_state_entity": "Charger state, e.g. Victron (optional)",
             "mppt_output_entity": "Charge controller output (optional)"
           },
           "data_description": {
@@ -200,7 +196,7 @@
             "mount_type": "Mounting",
             "string_efficiency": "String efficiency override (0 = use plant value)",
             "max_power_w": "MPPT input ceiling in W (0 = none)",
-            "charger_state_entity": "Charger state (optional, e.g. Victron)",
+            "charger_state_entity": "Charger state, e.g. Victron (optional)",
             "mppt_output_entity": "Charge controller output (optional)"
           },
           "data_description": {
@@ -217,7 +213,7 @@
           "description": "A changed tilt or azimuth is not an edit, it is a new validity period. Past data keeps being evaluated against the geometry that was actually installed -- otherwise the learning layer books a seasonally drifting mounting error as a weather or shading effect.\n\nRecorded periods:\n{history}",
           "data": {
             "geometry_mode": "Validity",
-            "valid_from": "Valid from",
+            "valid_from": "Valid from (only for \"from date\")",
             "note": "Note (e.g. \"winter setting\")",
             "mppt_output_entity": "Charge controller output (optional)"
           },
@@ -256,9 +252,9 @@
           "description": "Strings that can only be curtailed together -- normally one group per inverter. A commanded limit is not curtailment: it only counts once the available power actually reaches it. A permanent cap such as 800 W belongs in the fixed limit only if it caps what your string sensors measure; behind a battery it does not.",
           "data": {
             "name": "Name",
-            "limit_entity": "Limit entity, relative (%)",
+            "limit_entity": "Limit entity, relative in % (optional)",
             "inverter_max_ac_w": "Inverter hardware maximum AC (W)",
-            "limit_abs_entity": "Limit entity, absolute (W)",
+            "limit_abs_entity": "Limit entity, absolute in W (optional)",
             "fixed_limit_w": "Fixed limit in W (0 = none)",
             "battery_coupled": "Battery coupled",
             "soc_limit": "State of charge at which charging stops",
@@ -292,9 +288,9 @@
           "title": "Edit curtailment group",
           "data": {
             "name": "Name",
-            "limit_entity": "Limit entity, relative (%)",
+            "limit_entity": "Limit entity, relative in % (optional)",
             "inverter_max_ac_w": "Inverter hardware maximum AC (W)",
-            "limit_abs_entity": "Limit entity, absolute (W)",
+            "limit_abs_entity": "Limit entity, absolute in W (optional)",
             "fixed_limit_w": "Fixed limit in W (0 = none)",
             "battery_coupled": "Battery coupled",
             "soc_limit": "State of charge at which charging stops",

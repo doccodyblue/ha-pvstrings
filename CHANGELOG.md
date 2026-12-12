@@ -29,6 +29,10 @@
 
 ### Fixed
 
+- The calibration trial switch in the advanced options showed its raw key
+  instead of a label.
+- Every optional field without a default is now marked "(optional)" in the
+  setup and options forms.
 - Intervals marked with `pvstrings.mark_outage` could be judged free again by
   a later evaluation of the same window; they now stay censored.
 
