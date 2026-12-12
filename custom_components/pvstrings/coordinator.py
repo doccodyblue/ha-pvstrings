@@ -98,6 +98,8 @@ class StringForecast:
     string_id: str
     name: str
     hourly: list[tuple[int, float]] = field(default_factory=list)
+    #: Nameplate in force now; None when the string has no geometry yet.
+    kwp: float | None = None
     #: The same hours with the sky map switched off.  Plotted against
     #: ``hourly`` it shows how much of the gap to reality the map explains.
     unshaded: list[tuple[int, float]] = field(default_factory=list)
@@ -906,7 +908,11 @@ class PvStringsCoordinator(DataUpdateCoordinator[PvStringsData]):
         yield_outlook = self._yield_outlook(now_ts, day_start)
 
         strings: dict[str, StringForecast] = {
-            string.string_id: StringForecast(string.string_id, string.name)
+            string.string_id: StringForecast(
+                string.string_id,
+                string.name,
+                kwp=getattr(self.engine.geometry_at(string.string_id, now_ts), "kwp", None),
+            )
             for string in self.plant.strings
         }
         plant_hourly: dict[int, float] = {}

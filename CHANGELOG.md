@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Data problem sensor no longer fires at dawn while an inverter is still
+  asleep: it turns on once a silent string should have made 50 Wh per kWp,
+  not at the first watt of potential.
+
 ## v1.29.0 — 2026-12-11
 
 ### Fixed

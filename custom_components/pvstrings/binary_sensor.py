@@ -24,25 +24,43 @@ from homeassistant.util import dt as dt_util
 from . import PvStringsConfigEntry, plant_device_info
 from .collector import POWER_STALE_S
 from .coordinator import PvStringsCoordinator
-from .core.forecast import floor_hour
 
-#: Below this much potential in the running hour a silent string is dusk, not
-#: a fault: micro-inverters switch off and their sensors go unavailable.
-DAYLIGHT_MIN_KWH = 0.01
+#: Energy a string should have made since it went silent, per kWp, before the
+#: silence counts.  Summed rather than a rate, so dawn does not alarm (a sleeping
+#: inverter at 9 a.m. in December has ~30 Wh/kWp to miss) and a dull day only
+#: delays the alarm: 6 Dec 2026, S1 frozen at 0 W with at most 41 Wh/h on
+#: offer, crosses it around noon.
+SILENT_WH_PER_KWP = 50.0
+
+
+def expected_kwh_since(
+    hourly: list[tuple[int, float]], since: float, now_ts: float
+) -> float:
+    """Forecast kWh between ``since`` and ``now_ts``, partial hours pro rata."""
+    total = 0.0
+    for start, kwh in hourly:
+        lo = max(float(start), since)
+        hi = min(float(start) + 3600.0, now_ts)
+        if hi > lo:
+            total += kwh * (hi - lo) / 3600.0
+    return total
 
 
 def silent_strings(
     stale_since: dict[str, float],
-    potential_kwh: dict[str, float],
+    expected_kwh: dict[str, float],
+    kwp: dict[str, float | None],
     now_ts: float,
 ) -> dict[str, float]:
-    """Strings silent for at least POWER_STALE_S while light was expected."""
-    return {
-        sid: since
-        for sid, since in stale_since.items()
-        if now_ts - since >= POWER_STALE_S
-        and potential_kwh.get(sid, 0.0) >= DAYLIGHT_MIN_KWH
-    }
+    """Strings silent for POWER_STALE_S that missed SILENT_WH_PER_KWP of light."""
+    out: dict[str, float] = {}
+    for sid, since in stale_since.items():
+        size = kwp.get(sid)
+        if now_ts - since < POWER_STALE_S or not size:
+            continue
+        if expected_kwh.get(sid, 0.0) * 1000.0 >= SILENT_WH_PER_KWP * size:
+            out[sid] = since
+    return out
 
 
 async def async_setup_entry(
@@ -89,15 +107,17 @@ class DataProblemSensor(CoordinatorEntity[PvStringsCoordinator], BinarySensorEnt
     def _recompute(self) -> None:
         now_ts = dt_util.utcnow().timestamp()
         data = self.coordinator.data
-        hour = floor_hour(int(now_ts))
-        potential = (
-            {sid: s.value_at(hour) for sid, s in data.strings.items()}
-            if data is not None
-            else {}
-        )
-        self._silent = silent_strings(
-            self.coordinator.collector.stats.stale_since, potential, now_ts
-        )
+        stale = self.coordinator.collector.stats.stale_since
+        if data is None:
+            self._silent = {}
+            return
+        expected = {
+            sid: expected_kwh_since(data.strings[sid].hourly, since, now_ts)
+            for sid, since in stale.items()
+            if sid in data.strings
+        }
+        kwp = {sid: s.kwp for sid, s in data.strings.items()}
+        self._silent = silent_strings(stale, expected, kwp, now_ts)
 
     @property
     def available(self) -> bool:
@@ -119,8 +139,9 @@ class DataProblemSensor(CoordinatorEntity[PvStringsCoordinator], BinarySensorEnt
             },
             "note": (
                 "On while a string's power sensor has not reported for "
-                f"{POWER_STALE_S // 60} minutes, or is unavailable, while the "
-                "forecast expects light. Those intervals are recorded as "
+                f"{POWER_STALE_S // 60} minutes, or is unavailable, and the "
+                f"string should have made {SILENT_WH_PER_KWP:.0f} Wh per kWp "
+                "since. Those intervals are recorded as "
                 "unknown, not as zero. Use pvstrings.mark_outage for an older "
                 "window that was recorded before this check existed."
             ),
