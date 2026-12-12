@@ -47,6 +47,9 @@ from .const import (
     CONF_BATTERY_POWER,
     CONF_BATTERY_SOC,
     CONF_CHARGE_LIMIT,
+    CONF_BATTERY_TEMP,
+    CONF_COLD_BELOW,
+    DEFAULT_COLD_BELOW_C,
     CONF_CHARGE_POWER,
     CONF_CHARGE_SIGN,
     CHARGE_SIGN_NEGATIVE,
@@ -266,6 +269,10 @@ def build_plant_config(hass: HomeAssistant, entry: ConfigEntry) -> PlantConfig:
                         data.get(CONF_CHARGE_SIGN) == CHARGE_SIGN_NEGATIVE
                     ),
                     charge_limit_entity=data.get(CONF_CHARGE_LIMIT) or None,
+                    battery_temperature_entity=data.get(CONF_BATTERY_TEMP) or None,
+                    cold_below_c=float(
+                        data.get(CONF_COLD_BELOW, DEFAULT_COLD_BELOW_C)
+                    ),
                     output_path=data.get(CONF_OUTPUT_PATH, OUTPUT_PATH_NONE),
                     inverter_model=data.get(CONF_INVERTER_MODEL) or None,
                     # JSON round trip turns tuples into lists; normalise back.

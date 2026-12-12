@@ -241,6 +241,7 @@ REASON_CHARGE_LIMIT = 8
 REASON_EXPORT_CAP = 16
 REASON_OUTAGE = 32
 REASON_MARKED = 64
+REASON_BATTERY_UNCERTAIN = 128
 REASON_NAMES = {
     REASON_COMMANDED: "commanded",
     REASON_TRACKER: "tracker",
@@ -249,6 +250,7 @@ REASON_NAMES = {
     REASON_EXPORT_CAP: "export_cap",
     REASON_OUTAGE: "outage",
     REASON_MARKED: "marked",
+    REASON_BATTERY_UNCERTAIN: "battery_uncertain",
 }
 
 #: A battery charging this close to its limit is taking all it can.  Absolute
@@ -306,6 +308,27 @@ def battery_saturated(
         return None, 0
     full = soc_pct >= soc_limit_pct
     return full, REASON_BATTERY_FULL if full else 0
+
+
+def headroom_unproven(
+    battery: bool | None,
+    has_charge_entities: bool,
+    cold: bool,
+    export: bool | None,
+) -> bool:
+    """Is a state-of-charge "not full" no evidence of room in the battery?
+
+    Without charge sensors a battery below its full threshold only looks
+    free.  A cold one may accept little or nothing at any state of charge,
+    and with the export at the cap a tapering battery cannot be told from a
+    cloud.  Such a battery is then treated as full, under its own reason:
+    "unknown" would not help, the learning layers read it as free.  Charge
+    sensors measure the limit itself and are left alone.
+    """
+    # "Not full" and "state of charge unknown" alike: neither shows room.
+    if battery is True or has_charge_entities:
+        return False
+    return cold or export is True
 
 
 def export_saturated(grid_w: float | None, cap_w: float) -> bool | None:

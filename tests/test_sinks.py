@@ -102,12 +102,15 @@ def _sinks_plant(
     cap: float | None = CAP,
     charge: bool = False,
     grid: bool = True,
+    export_limited: bool = True,
+    temperature: bool = False,
 ) -> PlantConfig:
     groups = tuple(
         replace(
             group,
             battery_soc_entity="sensor.hybrid_soc",
-            export_limited=True,
+            export_limited=export_limited,
+            battery_temperature_entity="sensor.temp" if temperature else None,
             charge_power_entity="sensor.charge" if charge else None,
             charge_limit_entity="sensor.limit" if charge else None,
         )
@@ -142,8 +145,10 @@ def _grid(store: Store, grid_w: float) -> None:
     )
 
 
-def _group(store: Store, soc, charge=None, limit=None) -> None:
-    store.upsert_group_state([(ts, "battery", soc, charge, limit) for ts in STAMPS])
+def _group(store: Store, soc, charge=None, limit=None, temp=None) -> None:
+    store.upsert_group_state(
+        [(ts, "battery", soc, charge, limit, temp) for ts in STAMPS]
+    )
 
 
 def _verdicts(store: Store) -> set:
@@ -217,6 +222,107 @@ class TestEvaluation:
         assert _verdicts(seeded_store) == {
             (1, curt.REASON_BATTERY_FULL | curt.REASON_EXPORT_CAP)
         }
+
+
+class TestUnprovenHeadroom:
+    """A state of charge below full proves no room when cold or at the cap."""
+
+    def test_cold_battery_short_of_physics_is_censored_as_uncertain(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        engine = _engine(
+            seeded_store, _sinks_plant(plant, export_limited=False, temperature=True)
+        )
+        _dip(engine, seeded_store)
+        _group(seeded_store, 50.0, temp=1.0)
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {(1, curt.REASON_BATTERY_UNCERTAIN)}
+
+    def test_cold_battery_with_unknown_soc_is_censored_too(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        engine = _engine(
+            seeded_store, _sinks_plant(plant, export_limited=False, temperature=True)
+        )
+        _dip(engine, seeded_store)
+        _group(seeded_store, None, temp=1.0)
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {(1, curt.REASON_BATTERY_UNCERTAIN)}
+
+    def test_warm_battery_is_judged_by_its_state_of_charge(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        engine = _engine(
+            seeded_store, _sinks_plant(plant, export_limited=False, temperature=True)
+        )
+        _dip(engine, seeded_store)
+        _group(seeded_store, 50.0, temp=5.0)  # at the threshold is not cold
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {(0, 0)}
+
+    def test_a_missing_temperature_censors_nothing(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        engine = _engine(
+            seeded_store, _sinks_plant(plant, export_limited=False, temperature=True)
+        )
+        _dip(engine, seeded_store)
+        _group(seeded_store, 50.0)
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {(0, 0)}
+
+    def test_cold_but_free_export_is_not_held_back(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        """The inverter could have exported what the battery refused."""
+        engine = _engine(seeded_store, _sinks_plant(plant, temperature=True))
+        _dip(engine, seeded_store)
+        _group(seeded_store, 50.0, temp=1.0)
+        _grid(seeded_store, -1300.0)
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {(0, 0)}
+
+    def test_export_at_cap_without_charge_data_is_uncertain(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        engine = _engine(seeded_store, _sinks_plant(plant))
+        _dip(engine, seeded_store)
+        _group(seeded_store, 50.0)
+        _grid(seeded_store, -CAP)
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {
+            (1, curt.REASON_BATTERY_UNCERTAIN | curt.REASON_EXPORT_CAP)
+        }
+
+    def test_charge_data_overrides_the_cold(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        engine = _engine(
+            seeded_store,
+            _sinks_plant(plant, export_limited=False, temperature=True, charge=True),
+        )
+        _dip(engine, seeded_store)
+        _group(seeded_store, 50.0, charge=500.0, limit=6000.0, temp=1.0)
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {(0, 0)}
+
+    def test_no_shortfall_when_cold_is_a_valid_reading(
+        self, seeded_store: Store, plant: PlantConfig
+    ):
+        engine = _engine(
+            seeded_store, _sinks_plant(plant, export_limited=False, temperature=True)
+        )
+        clear_sky_forecast(engine, seeded_store, NOON - HOUR, NOON, 1)
+        # Far above any physics: whatever the battery did, nothing was lost.
+        write_measurements(seeded_store, "s1", NOON, power_w=5000.0, limit_w=None)
+        write_measurements(seeded_store, "s2", NOON, power_w=5000.0, limit_w=None)
+        _group(seeded_store, 50.0, temp=-3.0)
+        engine.evaluate_curtailment(NOON, NOON + HOUR)
+        assert _verdicts(seeded_store) == {(0, 0)}
+
+    def test_temperature_column_on_an_existing_db(self, store: Store):
+        store.upsert_group_state([(NOON, "a", 50.0, None, None, -2.0)])
+        assert store.group_temperature_series("a", NOON, NOON + HOUR) == {NOON: -2.0}
 
 
 class TestMarks:

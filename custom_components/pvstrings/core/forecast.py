@@ -1885,6 +1885,11 @@ class ForecastEngine:
                 if group.battery_coupled and group.has_charge_entities
                 else {}
             )
+            temps = (
+                self.store.group_temperature_series(group.group_id, *span)
+                if group.battery_coupled and group.battery_temperature_entity
+                else None
+            )
             # Without a known cap and grid the export side cannot be judged;
             # the group falls back to the battery alone, as before (the config
             # flow raises a concern for that combination).
@@ -1932,6 +1937,14 @@ class ForecastEngine:
                     if export_limited
                     else None
                 )
+                # A missing reading is not cold: a dead sensor must not censor
+                # the group for as long as it stays dead.
+                temp = temps.get(ts) if temps is not None else None
+                cold = temp is not None and temp < group.cold_below_c
+                if curt.headroom_unproven(
+                    battery, group.has_charge_entities, cold, export
+                ):
+                    battery, battery_bit = True, curt.REASON_BATTERY_UNCERTAIN
                 held = curt.sinks_binding(
                     measured, physics, battery, export, export_limited
                 )

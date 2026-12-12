@@ -67,9 +67,17 @@ delivered more than 10 % below physics *and* every sink it knows of was full:
   the cap, less 100 W. Cap and grid power sensor are set in the options; 0 is
   zero export. Without both, the battery alone decides.
 
-A sink with no reading makes the interval unknown, not free. Each censored
+Without charge sensors a battery below its full threshold only *looks* free.
+Two cases are therefore censored as `battery_uncertain` when the strings fall
+short: the battery is colder than the group's *cold below* threshold (needs a
+battery temperature sensor; default 5 °C — LFP cells limit charging near 0 °C),
+or the export is at the cap. This costs the cloud dips in those hours too; a
+missing temperature reading censors nothing. Charge sensors, when set, replace
+both guesses with the measured limit.
+
+An interval whose sinks cannot be read is not censored. Each censored
 interval records why (`commanded`, `tracker`, `battery_full`, `charge_limit`,
-`export_cap`, `outage`, `marked`); `pvstrings.get_day` lists them per hour as
+`export_cap`, `battery_uncertain`, `outage`, `marked`); `pvstrings.get_day` lists them per hour as
 `curtail_reasons` while the five-minute rows exist, and the diagnostics count
 them over the last seven days. Intervals marked with `pvstrings.mark_outage`
 stay censored when they are judged again.

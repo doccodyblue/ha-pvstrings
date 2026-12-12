@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS group_state_5min (
     -- + = charging, normalised at collection; and the limit it accepted.
     charge_power_w  REAL,
     charge_limit_w  REAL,
+    battery_temp_c  REAL,
     PRIMARY KEY (ts_utc, group_id)
 );
 
@@ -595,7 +596,7 @@ class Store:
                     "PRAGMA table_info(group_state_5min)"
                 )
             }
-            for column in ("charge_power_w", "charge_limit_w"):
+            for column in ("charge_power_w", "charge_limit_w", "battery_temp_c"):
                 if column not in group_columns:
                     self._conn.execute(
                         f"ALTER TABLE group_state_5min ADD COLUMN {column} REAL"
@@ -1587,7 +1588,7 @@ class Store:
             return rows
 
     def upsert_group_state(self, rows: Iterable[tuple[Any, ...]]) -> None:
-        """``(ts, group_id, soc[, charge_w, limit_w])``, merged like the plant state.
+        """``(ts, group_id, soc[, charge_w, limit_w, temp_c])``, merged like the plant state.
 
         A NULL never overwrites a reading: an interval is written a second
         time after a restart, from empty buffers, and erasing the first
@@ -1603,17 +1604,19 @@ class Store:
                 """
                 INSERT INTO group_state_5min
                     (ts_utc, group_id, battery_soc_pct, charge_power_w,
-                     charge_limit_w)
-                VALUES (?, ?, ?, ?, ?)
+                     charge_limit_w, battery_temp_c)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT (ts_utc, group_id) DO UPDATE SET
                     battery_soc_pct =
                         COALESCE(excluded.battery_soc_pct, battery_soc_pct),
                     charge_power_w =
                         COALESCE(excluded.charge_power_w, charge_power_w),
                     charge_limit_w =
-                        COALESCE(excluded.charge_limit_w, charge_limit_w)
+                        COALESCE(excluded.charge_limit_w, charge_limit_w),
+                    battery_temp_c =
+                        COALESCE(excluded.battery_temp_c, battery_temp_c)
                 """,
-                [tuple(row) + (None,) * (5 - len(row)) for row in payload],
+                [tuple(row) + (None,) * (6 - len(row)) for row in payload],
             )
 
     def group_soc_series(
@@ -1662,6 +1665,20 @@ class Store:
                 if int(row["limit_reasons"]) & bit:
                     counts[name] = counts.get(name, 0) + int(row["n"])
         return out
+
+    def group_temperature_series(
+        self, group_id: str, start_ts: int, end_ts: int
+    ) -> dict[int, float]:
+        """Battery temperature per interval for one group, in °C."""
+        return {
+            int(row["ts_utc"]): float(row["battery_temp_c"])
+            for row in self._query(
+                "SELECT ts_utc, battery_temp_c FROM group_state_5min "
+                "WHERE group_id = ? AND ts_utc >= ? AND ts_utc < ? "
+                "AND battery_temp_c IS NOT NULL",
+                (group_id, start_ts, end_ts),
+            )
+        }
 
     def grid_power_series(self, start_ts: int, end_ts: int) -> dict[int, float]:
         """Grid power per interval, + import / - export."""

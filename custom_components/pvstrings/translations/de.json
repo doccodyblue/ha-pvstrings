@@ -267,6 +267,8 @@
             "charge_power_entity": "Akku-Ladeleistung (optional)",
             "charge_power_sign": "Vorzeichen der Ladeleistung",
             "charge_limit_entity": "Akku-Ladegrenze (optional)",
+            "battery_temperature_entity": "Akku-Temperatur (optional)",
+            "cold_below_c": "Kalt unter (°C)",
             "output_path": "Ausgabepfad"
           },
           "data_description": {
@@ -281,6 +283,8 @@
             "charge_power_entity": "Ersetzt zusammen mit der Ladegrenze den Ladestand als Test für einen vollen Akku: Der Akku nimmt nichts mehr, solange er an seiner Grenze lädt — auch wenn kalte Zellen oder ein fast voller Akku die Grenze senken.",
             "charge_power_sign": "Welches Vorzeichen der Sensor beim Laden zeigt.",
             "charge_limit_entity": "Die Ladeleistung, die der Akku gerade annimmt, in W: die BMS-Grenze oder das Kleinere aus BMS-Grenze und Einstellung am Wechselrichter. Eine Grenze in A braucht einen Template-Sensor (A × Batteriespannung).",
+            "battery_temperature_entity": "Ohne Sensoren für Ladeleistung und Ladegrenze: Unter der Schwelle nimmt ein Akku bei jedem Ladestand eventuell weniger auf. Liegt die Gruppe unter der Physik, wird das Intervall dann als „Akku ungewiss“ zensiert statt als schwache Strings gelernt. Ein fehlender Messwert zensiert nichts.",
+            "cold_below_c": "Unter dieser Akku-Temperatur gilt die Ladeaufnahme als ungewiss. LFP-Zellen begrenzen das Laden nahe 0 °C und darüber abnehmend; 5 °C ist ein vorsichtiger Standard.",
             "output_path": "Wohin die DC-Prognose dieser Gruppe umgerechnet wird. „Keine Umrechnung“ lässt alles exakt wie bisher."
           }
         },
@@ -299,6 +303,8 @@
             "charge_power_entity": "Akku-Ladeleistung (optional)",
             "charge_power_sign": "Vorzeichen der Ladeleistung",
             "charge_limit_entity": "Akku-Ladegrenze (optional)",
+            "battery_temperature_entity": "Akku-Temperatur (optional)",
+            "cold_below_c": "Kalt unter (°C)",
             "output_path": "Ausgabepfad"
           },
           "data_description": {
@@ -313,6 +319,8 @@
             "charge_power_entity": "Ersetzt zusammen mit der Ladegrenze den Ladestand als Test für einen vollen Akku: Der Akku nimmt nichts mehr, solange er an seiner Grenze lädt — auch wenn kalte Zellen oder ein fast voller Akku die Grenze senken.",
             "charge_power_sign": "Welches Vorzeichen der Sensor beim Laden zeigt.",
             "charge_limit_entity": "Die Ladeleistung, die der Akku gerade annimmt, in W: die BMS-Grenze oder das Kleinere aus BMS-Grenze und Einstellung am Wechselrichter. Eine Grenze in A braucht einen Template-Sensor (A × Batteriespannung).",
+            "battery_temperature_entity": "Ohne Sensoren für Ladeleistung und Ladegrenze: Unter der Schwelle nimmt ein Akku bei jedem Ladestand eventuell weniger auf. Liegt die Gruppe unter der Physik, wird das Intervall dann als „Akku ungewiss“ zensiert statt als schwache Strings gelernt. Ein fehlender Messwert zensiert nichts.",
+            "cold_below_c": "Unter dieser Akku-Temperatur gilt die Ladeaufnahme als ungewiss. LFP-Zellen begrenzen das Laden nahe 0 °C und darüber abnehmend; 5 °C ist ein vorsichtiger Standard.",
             "output_path": "Wohin die DC-Prognose dieser Gruppe umgerechnet wird. „Keine Umrechnung“ lässt alles exakt wie bisher."
           }
         },
@@ -354,7 +362,7 @@
             "ack_group_soc_unused": "Diese Gruppe hat einen eigenen Akku-Sensor, ist aber nicht speichergekoppelt. Der Sensor wird dann nie gelesen. Andernfalls zurückgehen und „Speichergekoppelt“ einschalten oder den Sensor leeren",
             "ack_export_limited_without_cap": "Diese Gruppe regelt auf die Einspeisegrenze, aber Grenze oder Netzleistungs-Sensor fehlen in den Optionen der Integration. Bis beide gesetzt sind, wird die Drosselung nur am Akku beurteilt",
             "ack_charge_entities_incomplete": "Ladeleistung und Ladegrenze werden nur gemeinsam genutzt. Mit nur einem davon wird der Akku weiter am Ladestand beurteilt",
-            "ack_battery_fields_unused": "Einspeiseregelung und Lade-Sensoren werden nur bei einer speichergekoppelten Gruppe gelesen. Andernfalls zurückgehen und „Speichergekoppelt“ einschalten oder die Felder leeren",
+            "ack_battery_fields_unused": "Einspeiseregelung, Lade-Sensoren und Akku-Temperatur werden nur bei einer speichergekoppelten Gruppe gelesen. Andernfalls zurückgehen und „Speichergekoppelt“ einschalten oder die Felder leeren",
             "ack_limit_unit_relative": "Diese Entität meldet wirklich einen Prozentwert der Wechselrichter-Nennleistung. Genau so wird sie gelesen: bei 1600 W Nennleistung wird aus einem Messwert von 800 eine Grenze von 12,8 kW, die nie erreicht wird — es wird nie eine Stunde zensiert",
             "ack_limit_unit_absolute": "Diese Entität meldet wirklich Watt. Genau so wird sie gelesen: aus einem Messwert von 50 wird eine Grenze von 50 W, die fast jede Stunde des Tages zensiert"
           }

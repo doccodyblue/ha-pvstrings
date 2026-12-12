@@ -97,6 +97,9 @@ CONF_CHARGE_SIGN: Final = "charge_power_sign"
 CHARGE_SIGN_POSITIVE: Final = "charging_positive"
 CHARGE_SIGN_NEGATIVE: Final = "charging_negative"
 CONF_CHARGE_LIMIT: Final = "charge_limit_entity"
+CONF_BATTERY_TEMP: Final = "battery_temperature_entity"
+CONF_COLD_BELOW: Final = "cold_below_c"
+DEFAULT_COLD_BELOW_C: Final = 5.0
 
 # -- conversion layer (upgrade.md) ------------------------------------------ #
 

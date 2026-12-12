@@ -267,6 +267,8 @@
             "charge_power_entity": "Battery charge power (optional)",
             "charge_power_sign": "Charge power sign",
             "charge_limit_entity": "Battery charge limit (optional)",
+            "battery_temperature_entity": "Battery temperature (optional)",
+            "cold_below_c": "Cold below (°C)",
             "output_path": "Output path"
           },
           "data_description": {
@@ -281,6 +283,8 @@
             "charge_power_entity": "With the charge limit below, replaces the state of charge as the test for a full battery: the battery takes no more while it charges at its limit — also when cold cells or a nearly full battery lower that limit.",
             "charge_power_sign": "Which sign the charge power sensor uses while charging.",
             "charge_limit_entity": "The charge power the battery accepts right now, in W: the BMS limit, or the lower of BMS limit and inverter setting. A limit reported in A needs a template sensor (A × battery voltage).",
+            "battery_temperature_entity": "Without charge power and limit sensors: below the threshold a battery may accept less at any state of charge, so a group short of physics is censored as 'battery uncertain' instead of learned as weak strings. A missing reading censors nothing.",
+            "cold_below_c": "Below this battery temperature its charge acceptance counts as uncertain. LFP cells limit charging near 0 °C and taper above; 5 °C is a cautious default.",
             "output_path": "What this group's DC forecast should be converted into. 'No conversion' keeps everything exactly as before."
           }
         },
@@ -299,6 +303,8 @@
             "charge_power_entity": "Battery charge power (optional)",
             "charge_power_sign": "Charge power sign",
             "charge_limit_entity": "Battery charge limit (optional)",
+            "battery_temperature_entity": "Battery temperature (optional)",
+            "cold_below_c": "Cold below (°C)",
             "output_path": "Output path"
           },
           "data_description": {
@@ -313,6 +319,8 @@
             "charge_power_entity": "With the charge limit below, replaces the state of charge as the test for a full battery: the battery takes no more while it charges at its limit — also when cold cells or a nearly full battery lower that limit.",
             "charge_power_sign": "Which sign the charge power sensor uses while charging.",
             "charge_limit_entity": "The charge power the battery accepts right now, in W: the BMS limit, or the lower of BMS limit and inverter setting. A limit reported in A needs a template sensor (A × battery voltage).",
+            "battery_temperature_entity": "Without charge power and limit sensors: below the threshold a battery may accept less at any state of charge, so a group short of physics is censored as 'battery uncertain' instead of learned as weak strings. A missing reading censors nothing.",
+            "cold_below_c": "Below this battery temperature its charge acceptance counts as uncertain. LFP cells limit charging near 0 °C and taper above; 5 °C is a cautious default.",
             "output_path": "What this group's DC forecast should be converted into. 'No conversion' keeps everything exactly as before."
           }
         },
@@ -354,7 +362,7 @@
             "ack_group_soc_unused": "This group has its own battery sensor but is not battery coupled, so the sensor is never read. Otherwise go back and switch on 'Battery coupled' or clear the sensor",
             "ack_export_limited_without_cap": "This group regulates to the export cap, but the cap or the grid power sensor is not set in the integration options. Until both are, throttling is judged from the battery alone",
             "ack_charge_entities_incomplete": "Charge power and charge limit are only used together. With one of them alone the battery is judged by its state of charge",
-            "ack_battery_fields_unused": "Export regulation and charge sensors are only read for a battery-coupled group. Otherwise go back and switch on 'Battery coupled' or clear them",
+            "ack_battery_fields_unused": "Export regulation, charge sensors and battery temperature are only read for a battery-coupled group. Otherwise go back and switch on 'Battery coupled' or clear them",
             "ack_limit_unit_relative": "This entity really reports a percentage of the inverter's rating. It is read as one: at a 1600 W rating, a reading of 800 becomes a 12.8 kW ceiling that nothing ever reaches, and no hour is ever censored",
             "ack_limit_unit_absolute": "This entity really reports watts. It is read as watts: a reading of 50 becomes a 50 W ceiling and censors almost every hour of the day"
           }

@@ -105,3 +105,23 @@ def test_an_existing_group_without_the_fields_is_unchanged():
     group = _plant({}, {CONF_BATTERY_COUPLED: True}).groups[0]
     assert not group.export_limited and not group.has_charge_entities
     assert group.charge_power_negative is False
+
+
+def test_cold_threshold_defaults_to_5_degrees():
+    """5 °C: LFP limits charging near 0 °C; above, it depends on the battery."""
+    from custom_components.pvstrings.const import CONF_COLD_BELOW, DEFAULT_COLD_BELOW_C
+
+    assert DEFAULT_COLD_BELOW_C == 5.0
+    group = _plant({}, {CONF_BATTERY_COUPLED: True}).groups[0]
+    assert group.cold_below_c == 5.0
+    defaults = {str(m): m.default() for m in cf.group_schema().schema if hasattr(m, "default") and callable(m.default)}
+    assert defaults[CONF_COLD_BELOW] == 5.0
+
+
+def test_battery_temperature_reaches_config_and_tracking():
+    from custom_components.pvstrings.const import CONF_BATTERY_TEMP, CONF_COLD_BELOW
+
+    plant = _plant({}, {CONF_BATTERY_COUPLED: True, CONF_BATTERY_TEMP: "sensor.t", CONF_COLD_BELOW: 3})
+    assert plant.groups[0].battery_temperature_entity == "sensor.t"
+    assert plant.groups[0].cold_below_c == 3.0
+    assert "sensor.t" in plant.tracked_entities

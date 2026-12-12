@@ -167,6 +167,11 @@ class CurtailmentGroup:
     charge_power_entity: str | None = None
     charge_power_negative: bool = False
     charge_limit_entity: str | None = None
+    #: Battery temperature.  Below ``cold_below_c`` a cold battery may accept
+    #: less at any state of charge, so without charge sensors a short
+    #: interval is unknown rather than free.
+    battery_temperature_entity: str | None = None
+    cold_below_c: float = 5.0
     #: Conversion layer (upgrade.md).  "none" = no conversion, no new
     #: entities -- the pre-conversion behaviour, and the default for every
     #: existing installation.  Loading stays permissive: hard rules (nameplate
@@ -495,6 +500,7 @@ class PlantConfig:
                     group.battery_soc_entity,
                     group.charge_power_entity,
                     group.charge_limit_entity,
+                    group.battery_temperature_entity,
                 )
                 if e
             )

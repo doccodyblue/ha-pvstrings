@@ -107,6 +107,9 @@ from .const import (
     CONF_SOC_LIMIT,
     CONF_GROUP_SOC,
     CONF_CHARGE_LIMIT,
+    CONF_BATTERY_TEMP,
+    CONF_COLD_BELOW,
+    DEFAULT_COLD_BELOW_C,
     CONF_CHARGE_POWER,
     CONF_CHARGE_SIGN,
     CHARGE_SIGN_NEGATIVE,
@@ -507,6 +510,13 @@ def group_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             _optional(CONF_CHARGE_LIMIT, values.get(CONF_CHARGE_LIMIT)): EntitySelector(
                 EntitySelectorConfig(domain=["sensor"], device_class=["power"])
             ),
+            _optional(CONF_BATTERY_TEMP, values.get(CONF_BATTERY_TEMP)): EntitySelector(
+                EntitySelectorConfig(domain=["sensor"], device_class=["temperature"])
+            ),
+            vol.Optional(
+                CONF_COLD_BELOW,
+                default=values.get(CONF_COLD_BELOW, DEFAULT_COLD_BELOW_C),
+            ): _number(-20, 30, 0.5, "°C"),
             vol.Required(
                 CONF_OUTPUT_PATH,
                 default=values.get(CONF_OUTPUT_PATH, OUTPUT_PATH_NONE),
@@ -852,6 +862,7 @@ def group_concerns(
         data.get(CONF_EXPORT_LIMITED)
         or data.get(CONF_CHARGE_POWER)
         or data.get(CONF_CHARGE_LIMIT)
+        or data.get(CONF_BATTERY_TEMP)
     ):
         concerns.append(CONCERN_BATTERY_FIELDS_UNUSED)
 

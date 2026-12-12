@@ -649,7 +649,7 @@ class Collector:
         return (start, *values)
 
     def _build_group_rows(self, start: int, end: int) -> list[tuple[Any, ...]]:
-        """``(ts, group_id, soc, charge_w, limit_w)`` for groups with battery data.
+        """``(ts, group_id, soc, charge_w, limit_w, temp_c)`` for groups with battery data.
 
         Charge power is stored with + = charging whatever the sensor's sign; a
         negative limit is a sensor fault and is not stored.
@@ -660,6 +660,7 @@ class Collector:
                 group.battery_soc_entity
                 or group.charge_power_entity
                 or group.charge_limit_entity
+                or group.battery_temperature_entity
             ):
                 continue
             soc = self._mean_entity(group.battery_soc_entity, start, end)
@@ -673,9 +674,12 @@ class Collector:
             )
             if limit is not None and limit < 0:
                 limit = None
-            if soc is None and charge is None and limit is None:
+            temp = self._mean_entity(
+                group.battery_temperature_entity, start, end, units.TEMPERATURE
+            )
+            if soc is None and charge is None and limit is None and temp is None:
                 continue
-            rows.append((start, group.group_id, soc, charge, limit))
+            rows.append((start, group.group_id, soc, charge, limit, temp))
         return rows
 
     def _reported_recently(self, entity_id: str | None, end: int) -> bool:
