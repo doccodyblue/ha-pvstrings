@@ -48,3 +48,29 @@ covered — there is no defensible point value at all. The forecast keeps runnin
 and the GHI bias keeps learning, but the string potential cannot be evidenced.
 That is a limit of the method, not a bug, and it is reported as such rather than
 papered over.
+
+### Battery-coupled groups
+
+A battery-coupled inverter commands no limit; it throttles when its output has
+nowhere left to go. PV Strings censors an interval only when the strings
+delivered more than 10 % below physics *and* every sink it knows of was full:
+
+- **Battery:** state of charge at or above the group's threshold — or, when
+  *charge power* and *charge limit* sensors are set, the battery charging at
+  its limit (within 10 %, at least 150 W). The charge sensors then decide
+  alone, so a cold battery or one tapering near full counts at any state of
+  charge, and a battery at 100 % that still charges below its limit does not.
+  The limit is what the battery accepts right now in W (BMS limit, or the
+  lower of BMS limit and inverter setting); a limit in A needs a template
+  sensor (A × battery voltage).
+- **Grid**, for a group flagged *regulates to the export cap*: export at 97 % of
+  the cap, less 100 W. Cap and grid power sensor are set in the options; 0 is
+  zero export. Without both, the battery alone decides.
+
+A sink with no reading makes the interval unknown, not free. Each censored
+interval records why (`commanded`, `tracker`, `battery_full`, `charge_limit`,
+`export_cap`, `outage`, `marked`); `pvstrings.get_day` lists them per hour as
+`curtail_reasons` while the five-minute rows exist, and the diagnostics count
+them over the last seven days. Intervals marked with `pvstrings.mark_outage`
+stay censored when they are judged again.
+

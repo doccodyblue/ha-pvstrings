@@ -46,6 +46,12 @@ from .const import (
     OUTPUT_PATH_NONE,
     CONF_BATTERY_POWER,
     CONF_BATTERY_SOC,
+    CONF_CHARGE_LIMIT,
+    CONF_CHARGE_POWER,
+    CONF_CHARGE_SIGN,
+    CHARGE_SIGN_NEGATIVE,
+    CONF_EXPORT_LIMIT,
+    CONF_EXPORT_LIMITED,
     CONF_COMMISSIONING,
     CONF_EXPORT_PRICE_ENTITY,
     CONF_IMPORT_PRICE_ENTITY,
@@ -254,6 +260,12 @@ def build_plant_config(hass: HomeAssistant, entry: ConfigEntry) -> PlantConfig:
                     battery_coupled=bool(data.get(CONF_BATTERY_COUPLED, False)),
                     soc_limit_pct=float(data.get(CONF_SOC_LIMIT, 100.0)),
                     battery_soc_entity=data.get(CONF_GROUP_SOC) or None,
+                    export_limited=bool(data.get(CONF_EXPORT_LIMITED, False)),
+                    charge_power_entity=data.get(CONF_CHARGE_POWER) or None,
+                    charge_power_negative=(
+                        data.get(CONF_CHARGE_SIGN) == CHARGE_SIGN_NEGATIVE
+                    ),
+                    charge_limit_entity=data.get(CONF_CHARGE_LIMIT) or None,
                     output_path=data.get(CONF_OUTPUT_PATH, OUTPUT_PATH_NONE),
                     inverter_model=data.get(CONF_INVERTER_MODEL) or None,
                     # JSON round trip turns tuples into lists; normalise back.
@@ -338,6 +350,12 @@ def build_plant_config(hass: HomeAssistant, entry: ConfigEntry) -> PlantConfig:
             battery_power_entity=config.get(CONF_BATTERY_POWER) or None,
             grid_power_entity=config.get(CONF_GRID_POWER) or None,
             house_load_entity=config.get(CONF_HOUSE_LOAD) or None,
+            # Empty means no cap known; 0 is a real setting (zero export).
+            export_limit_w=(
+                None
+                if config.get(CONF_EXPORT_LIMIT) in (None, "")
+                else float(config[CONF_EXPORT_LIMIT])
+            ),
         ),
         weather_sources=WeatherSources(
             temperature_entity=config.get(CONF_TEMPERATURE_ENTITY) or None,

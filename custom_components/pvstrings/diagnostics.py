@@ -7,6 +7,7 @@ counters are exactly what is needed to tell "the forecast is wrong" apart from
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -32,6 +33,9 @@ async def async_get_config_entry_diagnostics(
     def collect() -> dict[str, Any]:
         return {
             "store": coordinator.store.statistics(),
+            "curtail_reasons_7d": coordinator.store.curtail_reason_counts(
+                int(time.time()) - 7 * 86400
+            ),
             "geometry": {
                 string.string_id: [
                     {
@@ -131,6 +135,10 @@ async def async_get_config_entry_diagnostics(
                     "has_limit": group.has_limit,
                     "battery_coupled": group.battery_coupled,
                     "battery_soc_entity": group.battery_soc_entity,
+                    "export_limited": group.export_limited,
+                    "charge_power_entity": group.charge_power_entity,
+                    "charge_power_negative": group.charge_power_negative,
+                    "charge_limit_entity": group.charge_limit_entity,
                     "inverter_max_ac_w": group.inverter_max_ac_w,
                     "fixed_limit_w": group.fixed_limit_w,
                     "output_path": group.output_path,

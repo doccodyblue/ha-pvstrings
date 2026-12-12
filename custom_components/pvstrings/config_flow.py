@@ -106,6 +106,13 @@ from .const import (
     CONF_RETENTION_DAYS,
     CONF_SOC_LIMIT,
     CONF_GROUP_SOC,
+    CONF_CHARGE_LIMIT,
+    CONF_CHARGE_POWER,
+    CONF_CHARGE_SIGN,
+    CHARGE_SIGN_NEGATIVE,
+    CHARGE_SIGN_POSITIVE,
+    CONF_EXPORT_LIMIT,
+    CONF_EXPORT_LIMITED,
     CONF_STRING_EFFICIENCY,
     CONF_SYSTEM_EFFICIENCY,
     CONF_TEMP_COEFF,
@@ -394,6 +401,9 @@ def entities_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     return vol.Schema(
         {
             _optional(CONF_GRID_POWER, values.get(CONF_GRID_POWER)): sensor("power"),
+            _optional(CONF_EXPORT_LIMIT, values.get(CONF_EXPORT_LIMIT)): _number(
+                0, 1_000_000, 1, "W"
+            ),
             _optional(CONF_HOUSE_LOAD, values.get(CONF_HOUSE_LOAD)): sensor("power"),
             _optional(CONF_BATTERY_SOC, values.get(CONF_BATTERY_SOC)): sensor("battery"),
             _optional(CONF_BATTERY_POWER, values.get(CONF_BATTERY_POWER)): sensor("power"),
@@ -483,6 +493,19 @@ def group_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             ): _number(0, 100, 1, "%"),
             _optional(CONF_GROUP_SOC, values.get(CONF_GROUP_SOC)): EntitySelector(
                 EntitySelectorConfig(domain=["sensor"], device_class=["battery"])
+            ),
+            vol.Optional(
+                CONF_EXPORT_LIMITED, default=values.get(CONF_EXPORT_LIMITED, False)
+            ): BooleanSelector(),
+            _optional(CONF_CHARGE_POWER, values.get(CONF_CHARGE_POWER)): EntitySelector(
+                EntitySelectorConfig(domain=["sensor"], device_class=["power"])
+            ),
+            vol.Optional(
+                CONF_CHARGE_SIGN,
+                default=values.get(CONF_CHARGE_SIGN, CHARGE_SIGN_POSITIVE),
+            ): _select([CHARGE_SIGN_POSITIVE, CHARGE_SIGN_NEGATIVE], "charge_power_sign"),
+            _optional(CONF_CHARGE_LIMIT, values.get(CONF_CHARGE_LIMIT)): EntitySelector(
+                EntitySelectorConfig(domain=["sensor"], device_class=["power"])
             ),
             vol.Required(
                 CONF_OUTPUT_PATH,
@@ -678,6 +701,9 @@ CONCERN_FIXED_LIMIT_BATTERY = "fixed_limit_with_battery"
 CONCERN_STORAGE_WITHOUT_BATTERY = "storage_without_battery"
 CONCERN_BATTERY_WITHOUT_SOC = "battery_without_soc"
 CONCERN_GROUP_SOC_UNUSED = "group_soc_unused"
+CONCERN_EXPORT_UNKNOWN = "export_limited_without_cap"
+CONCERN_CHARGE_HALF = "charge_entities_incomplete"
+CONCERN_BATTERY_FIELDS_UNUSED = "battery_fields_unused"
 CONCERN_LIMIT_UNIT_RELATIVE = "limit_unit_relative"
 CONCERN_LIMIT_UNIT_ABSOLUTE = "limit_unit_absolute"
 CONCERN_POWER_HAS_OTHER_ROLE = "power_entity_has_other_role"
@@ -817,6 +843,27 @@ def group_concerns(
     # collected and then ignored, and the owner believes it is in effect.
     if data.get(CONF_GROUP_SOC) and not battery_coupled:
         concerns.append(CONCERN_GROUP_SOC_UNUSED)
+
+    # Charge power and limit are only read as a pair, and only for a
+    # battery-coupled group; export regulation likewise.
+    if bool(data.get(CONF_CHARGE_POWER)) != bool(data.get(CONF_CHARGE_LIMIT)):
+        concerns.append(CONCERN_CHARGE_HALF)
+    if not battery_coupled and (
+        data.get(CONF_EXPORT_LIMITED)
+        or data.get(CONF_CHARGE_POWER)
+        or data.get(CONF_CHARGE_LIMIT)
+    ):
+        concerns.append(CONCERN_BATTERY_FIELDS_UNUSED)
+
+    # The export cap and grid sensor live in the options flow; without both
+    # the export side cannot be judged and the group falls back to the
+    # battery alone.
+    if data.get(CONF_EXPORT_LIMITED) and battery_coupled and entry is not None:
+        configured = {**entry.data, **entry.options}
+        if configured.get(CONF_EXPORT_LIMIT) in (None, "") or not configured.get(
+            CONF_GRID_POWER
+        ):
+            concerns.append(CONCERN_EXPORT_UNKNOWN)
 
     relative = data.get(CONF_LIMIT_ENTITY)
     if relative:
@@ -988,6 +1035,10 @@ class PvStringsOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
+            # An emptied number field arrives absent; 0 is a real cap (zero
+            # export), so "falsy means clear" does not apply here.
+            if CONF_EXPORT_LIMIT not in user_input:
+                user_input = {**user_input, CONF_EXPORT_LIMIT: ""}
             return self._save(user_input, allow_clear=True)
         return self.async_show_form(
             step_id="entities", data_schema=entities_schema(self._current())

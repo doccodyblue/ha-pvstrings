@@ -42,6 +42,7 @@ CONF_EXPORT_PRICE_ENTITY: Final = "export_price_entity"
 CONF_BATTERY_SOC: Final = "battery_soc_entity"
 CONF_BATTERY_POWER: Final = "battery_power_entity"
 CONF_GRID_POWER: Final = "grid_power_entity"
+CONF_EXPORT_LIMIT: Final = "export_limit_w"
 CONF_HOUSE_LOAD: Final = "house_load_entity"
 
 # -- local weather sensors -------------------------------------------------- #
@@ -90,6 +91,12 @@ CONF_BATTERY_COUPLED: Final = "battery_coupled"
 CONF_SOC_LIMIT: Final = "soc_limit"
 #: The group's own battery state of charge.  Empty: the plant's one applies.
 CONF_GROUP_SOC: Final = "group_soc_entity"
+CONF_EXPORT_LIMITED: Final = "export_limited"
+CONF_CHARGE_POWER: Final = "charge_power_entity"
+CONF_CHARGE_SIGN: Final = "charge_power_sign"
+CHARGE_SIGN_POSITIVE: Final = "charging_positive"
+CHARGE_SIGN_NEGATIVE: Final = "charging_negative"
+CONF_CHARGE_LIMIT: Final = "charge_limit_entity"
 
 # -- conversion layer (upgrade.md) ------------------------------------------ #
 

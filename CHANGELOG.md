@@ -2,7 +2,31 @@
 
 ## Unreleased
 
+### Added
+
+- **Export cap and battery charge limit as curtailment signals** (#11). A
+  battery-coupled group can be flagged as regulating to the plant's export cap
+  (cap and grid sensor in the options) and given charge power and charge limit
+  sensors. An interval is censored only when the strings fall short of physics
+  and every known sink was full — the battery full or charging at its limit,
+  and the export at the cap. Catches throttling by cold cells or a tapering
+  battery at any state of charge, and stops censoring cloud dips while a full
+  battery exports freely.
+- **Censoring reasons.** Each censored interval records why; `get_day` shows
+  them per hour as `curtail_reasons`, diagnostics count them over seven days.
+  Database schema 17 adds the columns; nothing existing is migrated.
+
+### Changed
+
+- A battery-coupled interval with unknown battery state and a shortfall is now
+  unknown instead of judged free. One without a shortfall is judged free.
+- Grid power is converted to W from its sensor unit; a kW grid sensor
+  previously reached the savings figures a thousandfold too small.
+
 ### Fixed
+
+- Intervals marked with `pvstrings.mark_outage` could be judged free again by
+  a later evaluation of the same window; they now stay censored.
 
 - Data problem sensor no longer fires at dawn while an inverter is still
   asleep: it turns on once a silent string should have made 50 Wh per kWp,

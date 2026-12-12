@@ -628,7 +628,9 @@ class Collector:
         values = (
             self._mean_entity(state.battery_soc_entity, start, end),
             self._mean_entity(state.battery_power_entity, start, end),
-            self._mean_entity(state.grid_power_entity, start, end),
+            # In watts whatever the sensor reports: the export cap is compared
+            # against it, and a kW sensor would sit a thousandfold below it.
+            self._mean_entity(state.grid_power_entity, start, end, units.POWER),
             self._mean_entity(state.house_load_entity, start, end),
             # The tariff belongs with the telemetry rather than with the
             # configuration: what an hour cost is a fact about that hour, and
@@ -647,14 +649,33 @@ class Collector:
         return (start, *values)
 
     def _build_group_rows(self, start: int, end: int) -> list[tuple[Any, ...]]:
-        """``(ts, group_id, soc)`` for every group with its own battery."""
+        """``(ts, group_id, soc, charge_w, limit_w)`` for groups with battery data.
+
+        Charge power is stored with + = charging whatever the sensor's sign; a
+        negative limit is a sensor fault and is not stored.
+        """
         rows: list[tuple[Any, ...]] = []
         for group in self.plant.groups:
-            if not group.battery_soc_entity:
+            if not (
+                group.battery_soc_entity
+                or group.charge_power_entity
+                or group.charge_limit_entity
+            ):
                 continue
             soc = self._mean_entity(group.battery_soc_entity, start, end)
-            if soc is not None:
-                rows.append((start, group.group_id, soc))
+            charge = self._mean_entity(
+                group.charge_power_entity, start, end, units.POWER
+            )
+            if charge is not None and group.charge_power_negative:
+                charge = -charge
+            limit = self._mean_entity(
+                group.charge_limit_entity, start, end, units.POWER
+            )
+            if limit is not None and limit < 0:
+                limit = None
+            if soc is None and charge is None and limit is None:
+                continue
+            rows.append((start, group.group_id, soc, charge, limit))
         return rows
 
     def _reported_recently(self, entity_id: str | None, end: int) -> bool:

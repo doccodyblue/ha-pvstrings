@@ -98,6 +98,7 @@
         "description": "All optional. A grid power sensor enables the export-aware savings calculation; a pyranometer or illuminance sensor lets the bias model learn against measured irradiance instead of the forecast's own analysis.",
         "data": {
           "grid_power_entity": "Grid power (+ import / - export)",
+          "export_limit_w": "Export cap at the grid connection (W)",
           "house_load_entity": "House load",
           "battery_soc_entity": "Battery state of charge",
           "battery_power_entity": "Battery power",
@@ -111,6 +112,7 @@
         },
         "data_description": {
           "grid_power_entity": "Sign convention: positive = importing from the grid, negative = exporting. A reversed sign flips the savings calculation.",
+          "export_limit_w": "The most the plant may feed into the grid, e.g. 60 % of kWp without a control box in Germany. 0 = zero export. Leave empty when there is no cap. Only used by curtailment groups that regulate to it.",
           "battery_soc_entity": "Also used by battery-coupled curtailment groups to spot a full battery.",
           "ghi_entity": "Global **horizontal** irradiance. The value is decomposed and then transposed onto each string's own plane, so a sensor lying in the plane of the modules would be tilted twice -- an error that travels with the sun and no learned correction removes. A weather station's radiation sensor is horizontal by construction."
         }
@@ -261,6 +263,10 @@
             "battery_coupled": "Battery coupled",
             "soc_limit": "State of charge at which charging stops",
             "group_soc_entity": "Own battery state of charge (optional)",
+            "export_limited": "Regulates to the export cap",
+            "charge_power_entity": "Battery charge power (optional)",
+            "charge_power_sign": "Charge power sign",
+            "charge_limit_entity": "Battery charge limit (optional)",
             "output_path": "Output path"
           },
           "data_description": {
@@ -271,6 +277,10 @@
             "battery_coupled": "The inverter throttles once the battery is full. Uses the group's own battery state of charge below, or else the plant-level one from the options.",
             "soc_limit": "Above this state of charge the battery counts as full, and throttled output is treated as curtailment.",
             "group_soc_entity": "The state of charge of the battery this group charges. Set it when the site has more than one battery, e.g. a hybrid inverter next to a charge controller. Empty: the plant's battery state of charge from the integration options applies.",
+            "export_limited": "The inverter holds its output back so the grid connection stays at the export cap (set in the options, together with the grid power sensor). Throttling is then only recognised when the battery is full and the export is at the cap.",
+            "charge_power_entity": "With the charge limit below, replaces the state of charge as the test for a full battery: the battery takes no more while it charges at its limit — also when cold cells or a nearly full battery lower that limit.",
+            "charge_power_sign": "Which sign the charge power sensor uses while charging.",
+            "charge_limit_entity": "The charge power the battery accepts right now, in W: the BMS limit, or the lower of BMS limit and inverter setting. A limit reported in A needs a template sensor (A × battery voltage).",
             "output_path": "What this group's DC forecast should be converted into. 'No conversion' keeps everything exactly as before."
           }
         },
@@ -285,6 +295,10 @@
             "battery_coupled": "Battery coupled",
             "soc_limit": "State of charge at which charging stops",
             "group_soc_entity": "Own battery state of charge (optional)",
+            "export_limited": "Regulates to the export cap",
+            "charge_power_entity": "Battery charge power (optional)",
+            "charge_power_sign": "Charge power sign",
+            "charge_limit_entity": "Battery charge limit (optional)",
             "output_path": "Output path"
           },
           "data_description": {
@@ -295,6 +309,10 @@
             "battery_coupled": "The inverter throttles once the battery is full. Uses the group's own battery state of charge below, or else the plant-level one from the options.",
             "soc_limit": "Above this state of charge the battery counts as full, and throttled output is treated as curtailment.",
             "group_soc_entity": "The state of charge of the battery this group charges. Set it when the site has more than one battery, e.g. a hybrid inverter next to a charge controller. Empty: the plant's battery state of charge from the integration options applies.",
+            "export_limited": "The inverter holds its output back so the grid connection stays at the export cap (set in the options, together with the grid power sensor). Throttling is then only recognised when the battery is full and the export is at the cap.",
+            "charge_power_entity": "With the charge limit below, replaces the state of charge as the test for a full battery: the battery takes no more while it charges at its limit — also when cold cells or a nearly full battery lower that limit.",
+            "charge_power_sign": "Which sign the charge power sensor uses while charging.",
+            "charge_limit_entity": "The charge power the battery accepts right now, in W: the BMS limit, or the lower of BMS limit and inverter setting. A limit reported in A needs a template sensor (A × battery voltage).",
             "output_path": "What this group's DC forecast should be converted into. 'No conversion' keeps everything exactly as before."
           }
         },
@@ -334,6 +352,9 @@
             "ack_storage_without_battery": "This group feeds a battery but the inverter does not throttle when that battery is full. Otherwise leave the dialog and switch on 'Battery coupled' — without it, a full battery is learned as a weak string",
             "ack_battery_without_soc": "No battery state of charge is configured, neither on this group nor for the plant, so battery coupling cannot be evaluated and does nothing. Pick the group's own sensor above or set the plant sensor in the integration options",
             "ack_group_soc_unused": "This group has its own battery sensor but is not battery coupled, so the sensor is never read. Otherwise go back and switch on 'Battery coupled' or clear the sensor",
+            "ack_export_limited_without_cap": "This group regulates to the export cap, but the cap or the grid power sensor is not set in the integration options. Until both are, throttling is judged from the battery alone",
+            "ack_charge_entities_incomplete": "Charge power and charge limit are only used together. With one of them alone the battery is judged by its state of charge",
+            "ack_battery_fields_unused": "Export regulation and charge sensors are only read for a battery-coupled group. Otherwise go back and switch on 'Battery coupled' or clear them",
             "ack_limit_unit_relative": "This entity really reports a percentage of the inverter's rating. It is read as one: at a 1600 W rating, a reading of 800 becomes a 12.8 kW ceiling that nothing ever reaches, and no hour is ever censored",
             "ack_limit_unit_absolute": "This entity really reports watts. It is read as watts: a reading of 50 becomes a 50 W ceiling and censors almost every hour of the day"
           }
@@ -415,6 +436,12 @@
         "none": "No curve (neutral: AC = DC)",
         "hoymiles_hms1600_4t": "Hoymiles HMS-1600-4T",
         "custom": "Custom curve"
+      }
+    },
+    "charge_power_sign": {
+      "options": {
+        "charging_positive": "Positive while charging",
+        "charging_negative": "Negative while charging"
       }
     }
   },

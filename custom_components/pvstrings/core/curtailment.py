@@ -232,6 +232,130 @@ def full_battery_binding(
     return physics_sum_w > measured_sum_w * FULL_BATTERY_SHORTFALL
 
 
+#: Reasons an interval was censored, stored as a bitmask next to the verdict
+#: (``string_5min.limit_reasons``): NULL never judged, 0 judged free.
+REASON_COMMANDED = 1
+REASON_TRACKER = 2
+REASON_BATTERY_FULL = 4
+REASON_CHARGE_LIMIT = 8
+REASON_EXPORT_CAP = 16
+REASON_OUTAGE = 32
+REASON_MARKED = 64
+REASON_NAMES = {
+    REASON_COMMANDED: "commanded",
+    REASON_TRACKER: "tracker",
+    REASON_BATTERY_FULL: "battery_full",
+    REASON_CHARGE_LIMIT: "charge_limit",
+    REASON_EXPORT_CAP: "export_cap",
+    REASON_OUTAGE: "outage",
+    REASON_MARKED: "marked",
+}
+
+#: A battery charging this close to its limit is taking all it can.  Absolute
+#: floor for small limits, share for large ones; a BMS limit hunts by a few
+#: per cent and the interval mean smooths less than that away.
+CHARGE_LIMIT_MARGIN_W = 150.0
+CHARGE_LIMIT_MARGIN_SHARE = 0.10
+#: Export counts as at the cap from this share of it, less a fixed tolerance:
+#: a CT-regulated inverter hunts around the cap, and the interval mean of a
+#: hunting export sits a little below it.  With a cap of 0 (zero export) the
+#: tolerance is what lets "not importing" count as at the cap.
+EXPORT_CAP_SHARE = 0.97
+EXPORT_TOL_W = 100.0
+
+
+def and3(*values: bool | None) -> bool | None:
+    """Three-valued AND: any False wins, then any unknown, else True."""
+    if any(v is False for v in values):
+        return False
+    if any(v is None for v in values):
+        return None
+    return True
+
+
+def charge_at_limit(charge_w: float | None, limit_w: float | None) -> bool | None:
+    """Is the battery charging at the limit it currently accepts?
+
+    ``charge_w`` is positive while charging.  A negative limit is nonsense from
+    a sensor and counts as unknown, not as zero.
+    """
+    if charge_w is None or limit_w is None or limit_w < 0:
+        return None
+    margin = max(CHARGE_LIMIT_MARGIN_W, limit_w * CHARGE_LIMIT_MARGIN_SHARE)
+    return charge_w >= limit_w - margin
+
+
+def battery_saturated(
+    soc_pct: float | None,
+    soc_limit_pct: float,
+    charge_w: float | None,
+    limit_w: float | None,
+    has_charge_entities: bool,
+) -> tuple[bool | None, int]:
+    """Could the battery take no more?  ``(verdict, reason bit)``.
+
+    With charge power and limit configured those decide alone, and a gap in
+    either is unknown: a state of charge at 100 % while the battery still
+    charges well below what it accepts is not full.  Without them the state of
+    charge decides, as it always did.
+    """
+    if has_charge_entities:
+        verdict = charge_at_limit(charge_w, limit_w)
+        return verdict, REASON_CHARGE_LIMIT if verdict else 0
+    if soc_pct is None:
+        return None, 0
+    full = soc_pct >= soc_limit_pct
+    return full, REASON_BATTERY_FULL if full else 0
+
+
+def export_saturated(grid_w: float | None, cap_w: float) -> bool | None:
+    """Is the export at the plant's cap?  ``grid_w``: + import, - export."""
+    if grid_w is None:
+        return None
+    return -grid_w >= cap_w * EXPORT_CAP_SHARE - EXPORT_TOL_W
+
+
+def sinks_binding(
+    measured_sum_w: float | None,
+    physics_sum_w: float | None,
+    battery: bool | None,
+    export: bool | None,
+    export_limited: bool,
+) -> bool | None:
+    """Held back because every known sink was full?
+
+    A shortfall alone is a cloud as often as a throttle; it only counts when
+    the output had nowhere left to go.  For a group that regulates to the
+    plant's export cap that means the battery *and* the grid.  Measured near
+    physics is a valid reading whatever the sinks were doing.
+    """
+    if measured_sum_w is None or physics_sum_w is None:
+        return None
+    shortfall = physics_sum_w > measured_sum_w * FULL_BATTERY_SHORTFALL
+    if not shortfall:
+        return False
+    if export_limited:
+        return and3(battery, export)
+    return battery
+
+
+def merge_verdicts(
+    own: bool | None, group: bool | None, battery_coupled: bool
+) -> bool | None:
+    """The string's verdict from its own ceiling and its group's.
+
+    For a battery-coupled group an unknown group verdict stays unknown even
+    when the string's own ceiling was not binding: the battery is the
+    mechanism most likely to have held it back, and not knowing its state is
+    no evidence the interval was free.
+    """
+    if own is True or group is True:
+        return True
+    if battery_coupled and group is None:
+        return None
+    return combine_binding(own, group)
+
+
 #: An inverter that lost the grid (2 Oct 2026, Gartenhaus HMS, six hours) keeps
 #: reporting its channels at a few tenths of a watt in full sun.  That is not a
 #: shadow: even behind a house or under leaf shade a string keeps the diffuse

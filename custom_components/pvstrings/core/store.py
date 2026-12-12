@@ -36,7 +36,7 @@ SHADING_THIN_DAYS = 120
 
 _LOGGER = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS string_geometry (
@@ -60,6 +60,9 @@ CREATE TABLE IF NOT EXISTS string_5min (
     limit_commanded_w REAL,
     limit_binding     INTEGER,
     value_kind        TEXT    NOT NULL,
+    -- Why limit_binding is 1, as curtailment.REASON_* bits; 0 judged free,
+    -- NULL never judged (or judged before reasons were recorded).
+    limit_reasons     INTEGER,
     PRIMARY KEY (ts_utc, string_id)
 );
 CREATE INDEX IF NOT EXISTS ix_string_5min_string ON string_5min (string_id, ts_utc);
@@ -146,6 +149,9 @@ CREATE TABLE IF NOT EXISTS group_state_5min (
     ts_utc          INTEGER NOT NULL,
     group_id        TEXT    NOT NULL,
     battery_soc_pct REAL,
+    -- + = charging, normalised at collection; and the limit it accepted.
+    charge_power_w  REAL,
+    charge_limit_w  REAL,
     PRIMARY KEY (ts_utc, group_id)
 );
 
@@ -575,6 +581,25 @@ class Store:
                     )
             # Superseded by ix_forecast_log_issue, which has it as a prefix.
             self._conn.execute("DROP INDEX IF EXISTS ix_forecast_log_ts")
+            fivemin_columns = {
+                row[1]
+                for row in self._conn.execute("PRAGMA table_info(string_5min)")
+            }
+            if "limit_reasons" not in fivemin_columns:
+                self._conn.execute(
+                    "ALTER TABLE string_5min ADD COLUMN limit_reasons INTEGER"
+                )
+            group_columns = {
+                row[1]
+                for row in self._conn.execute(
+                    "PRAGMA table_info(group_state_5min)"
+                )
+            }
+            for column in ("charge_power_w", "charge_limit_w"):
+                if column not in group_columns:
+                    self._conn.execute(
+                        f"ALTER TABLE group_state_5min ADD COLUMN {column} REAL"
+                    )
             for table in ("plant_state_5min", "plant_hourly"):
                 plant_columns = {
                     row[1]
@@ -753,8 +778,18 @@ class Store:
                     coverage          = excluded.coverage,
                     sample_count      = excluded.sample_count,
                     limit_commanded_w = excluded.limit_commanded_w,
-                    limit_binding     = excluded.limit_binding,
-                    value_kind        = excluded.value_kind
+                    -- A re-flushed interval is judged again, except one the
+                    -- owner marked as an outage (64): no detector could
+                    -- restore that mark.  Detected outages are re-detected.
+                    limit_binding     = CASE WHEN COALESCE(limit_reasons, 0) & 64
+                                             THEN limit_binding
+                                             ELSE excluded.limit_binding END,
+                    value_kind        = CASE WHEN COALESCE(limit_reasons, 0) & 64
+                                             THEN value_kind
+                                             ELSE excluded.value_kind END,
+                    limit_reasons     = CASE WHEN COALESCE(limit_reasons, 0) & 64
+                                             THEN limit_reasons
+                                             ELSE NULL END
                 """,
                 payload,
             )
@@ -1112,7 +1147,7 @@ class Store:
         )
 
     def update_curtailment_flags(
-        self, rows: Iterable[tuple[int | None, int, str]]
+        self, rows: Iterable[tuple[Any, ...]]
     ) -> None:
         """``(limit_binding, ts_utc, string_id)`` -- set once physics is known.
 
@@ -1126,14 +1161,26 @@ class Store:
         payload = list(rows)
         if not payload:
             return
+        # ``(binding, ts, sid)`` or ``(binding, ts, sid, reasons)``.  Without
+        # reasons they follow the verdict: NULL stays NULL, 0 is judged free,
+        # a censoring of unknown cause keeps whatever bits were there.
+        rows4 = [
+            (row[0], row[1], row[2], row[3] if len(row) > 3 else None)
+            for row in payload
+        ]
         with self._tx() as conn:
             conn.executemany(
                 "UPDATE string_5min SET limit_binding = ?, value_kind = CASE "
                 "  WHEN ? = 1 THEN 'lower_bound' "
                 "  WHEN ? = 0 AND value_kind = 'lower_bound' THEN 'measured' "
-                "  ELSE value_kind END "
+                "  ELSE value_kind END, "
+                "limit_reasons = CASE "
+                "  WHEN ? IS NOT NULL THEN ? "
+                "  WHEN ? IS NULL THEN NULL "
+                "  WHEN ? = 0 THEN 0 "
+                "  ELSE limit_reasons END "
                 "WHERE ts_utc = ? AND string_id = ?",
-                [(b, b, b, ts, sid) for b, ts, sid in payload],
+                [(b, b, b, r, r, b, b, ts, sid) for b, ts, sid, r in rows4],
             )
 
     def set_value_kind(self, ts_utc: int, string_id: str, value_kind: str) -> None:
@@ -1540,7 +1587,7 @@ class Store:
             return rows
 
     def upsert_group_state(self, rows: Iterable[tuple[Any, ...]]) -> None:
-        """``(ts, group_id, soc)``, merged like the plant state.
+        """``(ts, group_id, soc[, charge_w, limit_w])``, merged like the plant state.
 
         A NULL never overwrites a reading: an interval is written a second
         time after a restart, from empty buffers, and erasing the first
@@ -1554,13 +1601,19 @@ class Store:
         with self._tx() as conn:
             conn.executemany(
                 """
-                INSERT INTO group_state_5min (ts_utc, group_id, battery_soc_pct)
-                VALUES (?, ?, ?)
+                INSERT INTO group_state_5min
+                    (ts_utc, group_id, battery_soc_pct, charge_power_w,
+                     charge_limit_w)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (ts_utc, group_id) DO UPDATE SET
                     battery_soc_pct =
-                        COALESCE(excluded.battery_soc_pct, battery_soc_pct)
+                        COALESCE(excluded.battery_soc_pct, battery_soc_pct),
+                    charge_power_w =
+                        COALESCE(excluded.charge_power_w, charge_power_w),
+                    charge_limit_w =
+                        COALESCE(excluded.charge_limit_w, charge_limit_w)
                 """,
-                payload,
+                [tuple(row) + (None,) * (5 - len(row)) for row in payload],
             )
 
     def group_soc_series(
@@ -1574,6 +1627,64 @@ class Store:
                 "WHERE group_id = ? AND ts_utc >= ? AND ts_utc < ? "
                 "AND battery_soc_pct IS NOT NULL",
                 (group_id, start_ts, end_ts),
+            )
+        }
+
+    def group_charge_series(
+        self, group_id: str, start_ts: int, end_ts: int
+    ) -> dict[int, tuple[float | None, float | None]]:
+        """``ts -> (charge_power_w, charge_limit_w)`` for one group."""
+        return {
+            int(row["ts_utc"]): (
+                None if row["charge_power_w"] is None else float(row["charge_power_w"]),
+                None if row["charge_limit_w"] is None else float(row["charge_limit_w"]),
+            )
+            for row in self._query(
+                "SELECT ts_utc, charge_power_w, charge_limit_w FROM group_state_5min "
+                "WHERE group_id = ? AND ts_utc >= ? AND ts_utc < ?",
+                (group_id, start_ts, end_ts),
+            )
+        }
+
+    def curtail_reason_counts(self, since_ts: int) -> dict[str, dict[str, int]]:
+        """Censored intervals per string and reason since ``since_ts``."""
+        from .curtailment import REASON_NAMES
+
+        out: dict[str, dict[str, int]] = {}
+        for row in self._query(
+            "SELECT string_id, limit_reasons, COUNT(*) AS n FROM string_5min "
+            "WHERE ts_utc >= ? AND limit_reasons > 0 "
+            "GROUP BY string_id, limit_reasons",
+            (since_ts,),
+        ):
+            counts = out.setdefault(str(row["string_id"]), {})
+            for bit, name in REASON_NAMES.items():
+                if int(row["limit_reasons"]) & bit:
+                    counts[name] = counts.get(name, 0) + int(row["n"])
+        return out
+
+    def grid_power_series(self, start_ts: int, end_ts: int) -> dict[int, float]:
+        """Grid power per interval, + import / - export."""
+        return {
+            int(row["ts_utc"]): float(row["grid_power_w"])
+            for row in self._query(
+                "SELECT ts_utc, grid_power_w FROM plant_state_5min "
+                "WHERE ts_utc >= ? AND ts_utc < ? AND grid_power_w IS NOT NULL",
+                (start_ts, end_ts),
+            )
+        }
+
+    def marked_outage_hours(
+        self, start_ts: int, end_ts: int
+    ) -> set[tuple[int, str]]:
+        """``(hour, string_id)`` the owner marked with ``mark_outage``."""
+        return {
+            (int(row["ts_utc"]), str(row["string_id"]))
+            for row in self._query(
+                "SELECT ts_utc, string_id FROM exclusions "
+                "WHERE reason = 'inverter_outage' AND detail = 'marked' "
+                "AND ts_utc >= ? AND ts_utc < ?",
+                (start_ts // 3600 * 3600, end_ts),
             )
         }
 
@@ -1813,9 +1924,9 @@ class Store:
         return None if not rows or rows[0]["first"] is None else int(rows[0]["first"])
 
     def fivemin_energy(self, start_ts: int, end_ts: int) -> list[sqlite3.Row]:
-        """``(ts_utc, string_id, energy_wh)`` of every string over a window."""
+        """``(ts_utc, string_id, energy_wh, limit_reasons)`` of every string."""
         return self._query(
-            "SELECT ts_utc, string_id, energy_wh FROM string_5min "
+            "SELECT ts_utc, string_id, energy_wh, limit_reasons FROM string_5min "
             "WHERE ts_utc >= ? AND ts_utc < ? ORDER BY ts_utc",
             (start_ts, end_ts),
         )

@@ -98,6 +98,7 @@
         "description": "Alles optional. Ein Netzleistungs-Sensor schaltet die einspeisebewusste Wirtschaftlichkeitsrechnung frei; ein Pyranometer oder Helligkeitssensor lässt das Bias-Modell gegen gemessene Einstrahlung lernen statt gegen die eigene Analyse der Quelle.",
         "data": {
           "grid_power_entity": "Netzleistung (+ Bezug / − Einspeisung)",
+          "export_limit_w": "Einspeisegrenze am Netzanschluss (W)",
           "house_load_entity": "Hausverbrauch",
           "battery_soc_entity": "Batterie-Ladestand",
           "battery_power_entity": "Batterieleistung",
@@ -111,6 +112,7 @@
         },
         "data_description": {
           "grid_power_entity": "Vorzeichen: positiv = Netzbezug, negativ = Einspeisung. Ein umgekehrtes Vorzeichen kehrt die Ersparnisrechnung um.",
+          "export_limit_w": "Höchstens so viel darf die Anlage ins Netz einspeisen, z. B. 60 % der kWp ohne Steuerbox. 0 = Nulleinspeisung. Leer lassen, wenn es keine Grenze gibt. Wird nur von Gruppen genutzt, die darauf regeln.",
           "battery_soc_entity": "Wird auch von speichergekoppelten Abregelungsgruppen genutzt, um einen vollen Speicher zu erkennen.",
           "ghi_entity": "Globale **horizontale** Einstrahlung. Der Wert wird zerlegt und dann auf die Ebene jedes Strangs transponiert — ein Sensor in Modulebene würde also zweimal gekippt. Dieser Fehler wandert mit der Sonne und wird von keiner gelernten Korrektur beseitigt. Der Strahlungssensor einer Wetterstation ist bauartbedingt horizontal."
         }
@@ -261,6 +263,10 @@
             "battery_coupled": "Speichergekoppelt",
             "soc_limit": "Ladestand, ab dem nicht mehr geladen wird",
             "group_soc_entity": "Eigener Akku-Ladestand (optional)",
+            "export_limited": "Regelt auf die Einspeisegrenze",
+            "charge_power_entity": "Akku-Ladeleistung (optional)",
+            "charge_power_sign": "Vorzeichen der Ladeleistung",
+            "charge_limit_entity": "Akku-Ladegrenze (optional)",
             "output_path": "Ausgabepfad"
           },
           "data_description": {
@@ -271,6 +277,10 @@
             "battery_coupled": "Der Wechselrichter drosselt, sobald der Speicher voll ist. Nutzt den eigenen Akku-Ladestand der Gruppe (unten), sonst den der Anlage aus den Optionen.",
             "soc_limit": "Oberhalb dieses Ladestands gilt der Speicher als voll; gedrosselte Leistung wird dann als Abregelung gewertet.",
             "group_soc_entity": "Ladestand des Akkus, den diese Gruppe lädt. Nur nötig, wenn die Anlage mehr als einen Akku hat, z. B. ein Hybrid-Wechselrichter neben einem Laderegler. Leer: Es gilt der Akku-Ladestand der Anlage aus den Optionen der Integration.",
+            "export_limited": "Der Wechselrichter hält seine Leistung so zurück, dass der Netzanschluss an der Einspeisegrenze bleibt (in den Optionen eingetragen, zusammen mit dem Netzleistungs-Sensor). Eine Drosselung wird dann nur erkannt, wenn der Akku voll ist und die Einspeisung an der Grenze liegt.",
+            "charge_power_entity": "Ersetzt zusammen mit der Ladegrenze den Ladestand als Test für einen vollen Akku: Der Akku nimmt nichts mehr, solange er an seiner Grenze lädt — auch wenn kalte Zellen oder ein fast voller Akku die Grenze senken.",
+            "charge_power_sign": "Welches Vorzeichen der Sensor beim Laden zeigt.",
+            "charge_limit_entity": "Die Ladeleistung, die der Akku gerade annimmt, in W: die BMS-Grenze oder das Kleinere aus BMS-Grenze und Einstellung am Wechselrichter. Eine Grenze in A braucht einen Template-Sensor (A × Batteriespannung).",
             "output_path": "Wohin die DC-Prognose dieser Gruppe umgerechnet wird. „Keine Umrechnung“ lässt alles exakt wie bisher."
           }
         },
@@ -285,6 +295,10 @@
             "battery_coupled": "Speichergekoppelt",
             "soc_limit": "Ladestand, ab dem nicht mehr geladen wird",
             "group_soc_entity": "Eigener Akku-Ladestand (optional)",
+            "export_limited": "Regelt auf die Einspeisegrenze",
+            "charge_power_entity": "Akku-Ladeleistung (optional)",
+            "charge_power_sign": "Vorzeichen der Ladeleistung",
+            "charge_limit_entity": "Akku-Ladegrenze (optional)",
             "output_path": "Ausgabepfad"
           },
           "data_description": {
@@ -295,6 +309,10 @@
             "battery_coupled": "Der Wechselrichter drosselt, sobald der Speicher voll ist. Nutzt den eigenen Akku-Ladestand der Gruppe (unten), sonst den der Anlage aus den Optionen.",
             "soc_limit": "Oberhalb dieses Ladestands gilt der Speicher als voll; gedrosselte Leistung wird dann als Abregelung gewertet.",
             "group_soc_entity": "Ladestand des Akkus, den diese Gruppe lädt. Nur nötig, wenn die Anlage mehr als einen Akku hat, z. B. ein Hybrid-Wechselrichter neben einem Laderegler. Leer: Es gilt der Akku-Ladestand der Anlage aus den Optionen der Integration.",
+            "export_limited": "Der Wechselrichter hält seine Leistung so zurück, dass der Netzanschluss an der Einspeisegrenze bleibt (in den Optionen eingetragen, zusammen mit dem Netzleistungs-Sensor). Eine Drosselung wird dann nur erkannt, wenn der Akku voll ist und die Einspeisung an der Grenze liegt.",
+            "charge_power_entity": "Ersetzt zusammen mit der Ladegrenze den Ladestand als Test für einen vollen Akku: Der Akku nimmt nichts mehr, solange er an seiner Grenze lädt — auch wenn kalte Zellen oder ein fast voller Akku die Grenze senken.",
+            "charge_power_sign": "Welches Vorzeichen der Sensor beim Laden zeigt.",
+            "charge_limit_entity": "Die Ladeleistung, die der Akku gerade annimmt, in W: die BMS-Grenze oder das Kleinere aus BMS-Grenze und Einstellung am Wechselrichter. Eine Grenze in A braucht einen Template-Sensor (A × Batteriespannung).",
             "output_path": "Wohin die DC-Prognose dieser Gruppe umgerechnet wird. „Keine Umrechnung“ lässt alles exakt wie bisher."
           }
         },
@@ -334,6 +352,9 @@
             "ack_storage_without_battery": "Diese Gruppe lädt einen Akku, aber der Wechselrichter drosselt nicht, wenn der Akku voll ist. Andernfalls den Dialog verlassen und „Speichergekoppelt“ einschalten — sonst wird ein voller Akku als schwacher Strang gelernt",
             "ack_battery_without_soc": "Für diese Gruppe ist kein Akku-Ladestand konfiguriert, weder hier noch für die Anlage. Damit lässt sich die Speicherkopplung nicht auswerten und sie bewirkt nichts. Oben den eigenen Sensor der Gruppe wählen oder den Anlagen-Sensor in den Optionen der Integration setzen",
             "ack_group_soc_unused": "Diese Gruppe hat einen eigenen Akku-Sensor, ist aber nicht speichergekoppelt. Der Sensor wird dann nie gelesen. Andernfalls zurückgehen und „Speichergekoppelt“ einschalten oder den Sensor leeren",
+            "ack_export_limited_without_cap": "Diese Gruppe regelt auf die Einspeisegrenze, aber Grenze oder Netzleistungs-Sensor fehlen in den Optionen der Integration. Bis beide gesetzt sind, wird die Drosselung nur am Akku beurteilt",
+            "ack_charge_entities_incomplete": "Ladeleistung und Ladegrenze werden nur gemeinsam genutzt. Mit nur einem davon wird der Akku weiter am Ladestand beurteilt",
+            "ack_battery_fields_unused": "Einspeiseregelung und Lade-Sensoren werden nur bei einer speichergekoppelten Gruppe gelesen. Andernfalls zurückgehen und „Speichergekoppelt“ einschalten oder die Felder leeren",
             "ack_limit_unit_relative": "Diese Entität meldet wirklich einen Prozentwert der Wechselrichter-Nennleistung. Genau so wird sie gelesen: bei 1600 W Nennleistung wird aus einem Messwert von 800 eine Grenze von 12,8 kW, die nie erreicht wird — es wird nie eine Stunde zensiert",
             "ack_limit_unit_absolute": "Diese Entität meldet wirklich Watt. Genau so wird sie gelesen: aus einem Messwert von 50 wird eine Grenze von 50 W, die fast jede Stunde des Tages zensiert"
           }
@@ -415,6 +436,12 @@
         "none": "Keine Kennlinie (neutral: AC = DC)",
         "hoymiles_hms1600_4t": "Hoymiles HMS-1600-4T",
         "custom": "Eigene Kennlinie"
+      }
+    },
+    "charge_power_sign": {
+      "options": {
+        "charging_positive": "Positiv beim Laden",
+        "charging_negative": "Negativ beim Laden"
       }
     }
   },

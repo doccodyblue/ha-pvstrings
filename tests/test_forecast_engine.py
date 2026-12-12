@@ -316,6 +316,11 @@ class TestCurtailmentEvaluation:
         # the group's total can be compared with its limit.
         write_measurements(seeded_store, "s1", NOON, power_w=300.0, limit_w=1600.0)
         write_measurements(seeded_store, "s2", NOON, power_w=150.0, limit_w=1600.0)
+        # The group is battery coupled: with its state of charge unknown a
+        # short interval is unknown, so the battery is shown half full.
+        seeded_store.upsert_plant_state(
+            [(ts, 50.0, 0.0, 0.0, 400.0, None, None) for ts in range(NOON, NOON + HOUR, 300)]
+        )
         engine.evaluate_curtailment(NOON, NOON + HOUR)
 
         rows = seeded_store.fivemin_range("s1", NOON, NOON + HOUR)

@@ -1632,33 +1632,71 @@ class ForecastEngine:
         group_flags = self._group_binding(rows, potentials)
         outages = self._outages(rows, potentials)
 
-        updates: list[tuple[int | None, int, str]] = []
+        updates: list[tuple[int | None, int, str, int | None]] = []
         censored: set[tuple[int, str]] = set()
         outage_hours: set[tuple[int, str]] = set()
+        # Outages the owner marked are never judged again: by their bit, or
+        # for rows marked before reasons were recorded, by the marked
+        # exclusion -- also after a re-flush reset the row.  That fallback can
+        # also censor an unjudged edge interval of a marked hour; the hour is
+        # excluded from learning anyway.  Detected outages are not sticky: the
+        # detector runs again and better data may overturn it.
+        marked_hours = self.store.marked_outage_hours(start_ts, end_ts)
         for string in self.plant.strings:
             series = potentials.get(string.string_id)
             if series is None:
                 continue
+            group = (
+                self.plant.group(string.curtailment_group_id)
+                if string.curtailment_group_id
+                else None
+            )
+            coupled = bool(group and group.battery_coupled)
             for ts, row in rows[string.string_id].items():
                 if not start_ts <= ts < end_ts:
+                    continue
+                reasons_now = row["limit_reasons"] if "limit_reasons" in row.keys() else None
+                sticky = (reasons_now or 0) & curt.REASON_MARKED
+                if sticky or (
+                    row["limit_binding"] != 0
+                    and reasons_now is None
+                    and (int(ts) // HOUR * HOUR, string.string_id) in marked_hours
+                ):
+                    censored.add((int(ts) // HOUR * HOUR, string.string_id))
+                    if reasons_now is None:
+                        updates.append((1, ts, string.string_id, curt.REASON_MARKED))
                     continue
                 physics_w = series.get(ts)
                 own = curt.is_binding(
                     row["power_mean_w"], string.max_power_w, physics_w
                 )
-                shared = group_flags.get(string.curtailment_group_id, {}).get(ts)
+                shared, shared_bits = group_flags.get(
+                    string.curtailment_group_id, {}
+                ).get(ts, (None, 0))
                 # Never ``False``: an outage verdict can only add censoring,
                 # it must not turn an unevaluated interval into a judged one.
                 dead = True if ts in outages.get(string.string_id, ()) else None
                 if dead:
                     outage_hours.add((int(ts) // HOUR * HOUR, string.string_id))
-                binding = curt.combine_binding(own, shared, dead)
+                binding = curt.merge_verdicts(own, shared, coupled)
+                if dead:
+                    binding = True
+                bits = (
+                    (curt.REASON_TRACKER if own else 0)
+                    | (shared_bits if shared else 0)
+                    | (curt.REASON_OUTAGE if dead else 0)
+                )
                 if binding:
                     censored.add((int(ts) // HOUR * HOUR, string.string_id))
                 if binding is None and row["limit_binding"] is None:
                     continue
                 updates.append(
-                    (None if binding is None else int(binding), ts, string.string_id)
+                    (
+                        None if binding is None else int(binding),
+                        ts,
+                        string.string_id,
+                        None if binding is None else (bits if binding else 0),
+                    )
                 )
         # The verdict is irradiance-derived, so the two branches disagree
         # about it -- and a branch that inherits the other's would learn a
@@ -1692,7 +1730,9 @@ class ForecastEngine:
             )
         if not pairs:
             return {"intervals": 0, "hours": 0, "shading_rows_removed": 0}
-        self.store.update_curtailment_flags((1, ts, sid) for ts, sid in pairs)
+        self.store.update_curtailment_flags(
+            (1, ts, sid, curt.REASON_MARKED) for ts, sid in pairs
+        )
         hours = sorted({(ts // HOUR * HOUR, sid) for ts, sid in pairs})
         for hour, string_id in hours:
             self.store.add_exclusion(hour, "inverter_outage", string_id, "marked")
@@ -1737,7 +1777,7 @@ class ForecastEngine:
             if not pairs:
                 continue
             self.store.update_curtailment_flags(
-                (1, ts, string_id) for ts, string_id in pairs
+                (1, ts, string_id, curt.REASON_OUTAGE) for ts, string_id in pairs
             )
             for hour, string_id in sorted({(ts // HOUR * HOUR, sid) for ts, sid in pairs}):
                 self.store.add_exclusion(hour, "inverter_outage", string_id)
@@ -1804,24 +1844,31 @@ class ForecastEngine:
         self,
         rows: dict[str, dict[int, Any]],
         potentials: dict[str, dict[int, float]],
-    ) -> dict[str, dict[int, bool | None]]:
-        """Per group and interval: was the group held back?
+    ) -> dict[str, dict[int, tuple[bool | None, int]]]:
+        """Per group and interval: was the group held back, and why?
 
-        Two quite different mechanisms, merged into one verdict: a commanded
-        inverter limit, and a battery-coupled group whose battery has filled up.
-        The second commands nothing and leaves no trace in the data -- only the
-        state of charge betrays it.
+        ``(verdict, reason bits)``.  Two mechanisms: a commanded inverter
+        limit, and a battery-coupled group whose output had nowhere left to go
+        -- the battery full or charging at its limit and, for a group that
+        regulates to the plant's export cap, the export at that cap as well.
+        A shortfall alone is a cloud as often as a throttle.
         """
-        out: dict[str, dict[int, bool | None]] = {}
-        # A group with its own battery is judged by that battery; every other
-        # battery-coupled group by the plant's.  A site with a charge
-        # controller on one battery and a hybrid inverter on another fills the
-        # two at different times.
+        out: dict[str, dict[int, tuple[bool | None, int]]] = {}
         coupled = [group for group in self.plant.groups if group.battery_coupled]
         span = self._binding_span(rows) if coupled else None
+        # A group with its own battery is judged by that battery; every other
+        # battery-coupled group by the plant's.
         plant_soc = (
             self.store.battery_soc_series(*span)
             if any(not group.battery_soc_entity for group in coupled)
+            else {}
+        )
+        state = self.plant.plant_state
+        cap = state.export_limit_w
+        export_known = cap is not None and state.grid_power_entity is not None
+        grid = (
+            self.store.grid_power_series(*span)
+            if export_known and any(group.export_limited for group in coupled)
             else {}
         )
         for group in self.plant.groups:
@@ -1833,10 +1880,19 @@ class ForecastEngine:
                 if group.battery_coupled and group.battery_soc_entity
                 else plant_soc
             )
+            charge = (
+                self.store.group_charge_series(group.group_id, *span)
+                if group.battery_coupled and group.has_charge_entities
+                else {}
+            )
+            # Without a known cap and grid the export side cannot be judged;
+            # the group falls back to the battery alone, as before (the config
+            # flow raises a concern for that combination).
+            export_limited = group.export_limited and export_known
             stamps: set[int] = set()
             for member in members:
                 stamps |= set(rows.get(member.string_id, {}))
-            flags: dict[int, bool | None] = {}
+            flags: dict[int, tuple[bool | None, int]] = {}
             for ts in stamps:
                 measured = 0.0
                 physics = 0.0
@@ -1856,17 +1912,42 @@ class ForecastEngine:
                 if not complete:
                     # A partial sum would understate the group and hide a
                     # binding limit, so we decline to judge rather than guess.
-                    flags[ts] = None
+                    flags[ts] = (None, 0)
                     continue
                 commanded = curt.group_binding(measured, limit, physics)
-                battery = (
-                    curt.full_battery_binding(
-                        measured, physics, soc.get(ts), group.soc_limit_pct
-                    )
-                    if group.battery_coupled
+                bits = curt.REASON_COMMANDED if commanded else 0
+                if not group.battery_coupled:
+                    flags[ts] = (commanded, bits)
+                    continue
+                charge_w, limit_w = charge.get(ts, (None, None))
+                battery, battery_bit = curt.battery_saturated(
+                    soc.get(ts),
+                    group.soc_limit_pct,
+                    charge_w,
+                    limit_w,
+                    group.has_charge_entities,
+                )
+                export = (
+                    curt.export_saturated(grid.get(ts), float(cap))
+                    if export_limited
                     else None
                 )
-                flags[ts] = curt.combine_binding(commanded, battery)
+                held = curt.sinks_binding(
+                    measured, physics, battery, export, export_limited
+                )
+                if held:
+                    bits |= battery_bit
+                    if export_limited:
+                        bits |= curt.REASON_EXPORT_CAP
+                if commanded is True or held is True:
+                    verdict: bool | None = True
+                elif held is None:
+                    # The battery is the likeliest brake on this group; not
+                    # knowing its state is no evidence the interval was free.
+                    verdict = None
+                else:
+                    verdict = curt.combine_binding(commanded, held)
+                flags[ts] = (verdict, bits)
             out[group.group_id] = flags
         return out
 

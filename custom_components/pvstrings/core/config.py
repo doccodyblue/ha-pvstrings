@@ -158,6 +158,15 @@ class CurtailmentGroup:
     #: charge censors bright hours that were never held back.  None: the
     #: plant-level state of charge applies, as it always did.
     battery_soc_entity: str | None = None
+    #: The inverter regulates its output to the plant's export cap
+    #: (``PlantState.export_limit_w``), so a full grid is one of its sinks.
+    export_limited: bool = False
+    #: Battery charge power (stored + = charging) and the limit the battery
+    #: accepts right now (BMS or inverter setting, whichever binds).  Together
+    #: they replace the state of charge as the test for a full battery.
+    charge_power_entity: str | None = None
+    charge_power_negative: bool = False
+    charge_limit_entity: str | None = None
     #: Conversion layer (upgrade.md).  "none" = no conversion, no new
     #: entities -- the pre-conversion behaviour, and the default for every
     #: existing installation.  Loading stays permissive: hard rules (nameplate
@@ -205,6 +214,10 @@ class CurtailmentGroup:
                     f"group {self.group_id}: a relative limit entity requires "
                     "inverter_max_ac_w to be convertible into watts"
                 )
+
+    @property
+    def has_charge_entities(self) -> bool:
+        return bool(self.charge_power_entity and self.charge_limit_entity)
 
     @property
     def has_limit(self) -> bool:
@@ -358,6 +371,9 @@ class PlantState:
     battery_power_entity: str | None = None
     grid_power_entity: str | None = None
     house_load_entity: str | None = None
+    #: Export cap at the grid connection in W.  None: no cap known; 0: zero
+    #: export.  Only read for groups flagged ``export_limited``.
+    export_limit_w: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -477,6 +493,8 @@ class PlantConfig:
                     # stage.  Not read by the forecast.
                     group.ac_power_entity,
                     group.battery_soc_entity,
+                    group.charge_power_entity,
+                    group.charge_limit_entity,
                 )
                 if e
             )

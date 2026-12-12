@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from .config import INTERVAL_SECONDS
+from .curtailment import REASON_NAMES
 from .forecast import (
     CURSOR_LEARN,
     DAY_AHEAD_ISSUE_HOUR_LOCAL,
@@ -103,6 +104,18 @@ def day_payload(engine: "ForecastEngine", day: date) -> dict[str, Any]:
     }
 
     raw = store.fivemin_energy(start, end)
+    # Why intervals were censored, counted per hour.  Raw rows only: once an
+    # hour is compacted its reasons are gone and the hour shows none.
+    reasons: dict[tuple[int, str], dict[str, int]] = {}
+    for row in raw:
+        bits = row["limit_reasons"]
+        if not bits:
+            continue
+        key = (int(row["ts_utc"]) // 3600 * 3600, row["string_id"])
+        counts = reasons.setdefault(key, {})
+        for bit, name in REASON_NAMES.items():
+            if bits & bit:
+                counts[name] = counts.get(name, 0) + 1
     configured = [string.string_id for string in engine.plant.strings]
     seen = {key[1] for key in (*actual, *lead0)}
     string_ids = configured + sorted(seen - set(configured))
@@ -136,6 +149,7 @@ def day_payload(engine: "ForecastEngine", day: date) -> dict[str, Any]:
                 "value_kind": act.value_kind if act else None,
                 "curtailed_fraction": _r(act.curtailed_fraction) if act else None,
                 "coverage": _r(act.coverage) if act else None,
+                "curtail_reasons": reasons.get((ts, string_id), {}),
             }
             out.append(entry)
             bucket = plant_hours.setdefault(ts, {"start": entry["start"]})

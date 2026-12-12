@@ -33,12 +33,17 @@ A battery-coupled group is judged by the plant's battery state of charge from
 step 4 — unless the site has more than one battery (say a hybrid inverter next
 to a charge controller): then give that group its own *battery state of
 charge* sensor and it is judged by that one alone.
+Two optional refinements for battery-coupled groups, both explained under
+[Curtailment](curtailment.md#battery-coupled-groups): *regulates to the export
+cap* (with the cap and grid power set in step 4), and *charge power* plus
+*charge limit* sensors.
 
 **3. Add one subentry per string.** Name, power sensor, azimuth, tilt, kWp, and
 which curtailment group it belongs to. Each string becomes its own device.
 
-**4. Optional, in the options flow:** grid power (enables export-aware savings),
-house load, battery, and any local weather sensors.
+**4. Optional, in the options flow:** grid power (enables export-aware savings;
++ import / − export), the export cap at the grid connection, house load,
+battery, and any local weather sensors.
 
 **The irradiance sensor is the one worth having.** Without it the source-bias
 layer — the single largest correction in the chain — has nothing to check the
