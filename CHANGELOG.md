@@ -35,7 +35,6 @@
   setup and options forms.
 - Intervals marked with `pvstrings.mark_outage` could be judged free again by
   a later evaluation of the same window; they now stay censored.
-
 - Data problem sensor no longer fires at dawn while an inverter is still
   asleep: it turns on once a silent string should have made 50 Wh per kWp,
   not at the first watt of potential.

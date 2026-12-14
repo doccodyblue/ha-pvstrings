@@ -139,6 +139,8 @@ async def async_get_config_entry_diagnostics(
                     "charge_power_entity": group.charge_power_entity,
                     "charge_power_negative": group.charge_power_negative,
                     "charge_limit_entity": group.charge_limit_entity,
+                    "battery_temperature_entity": group.battery_temperature_entity,
+                    "cold_below_c": group.cold_below_c,
                     "inverter_max_ac_w": group.inverter_max_ac_w,
                     "fixed_limit_w": group.fixed_limit_w,
                     "output_path": group.output_path,
