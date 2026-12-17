@@ -69,6 +69,14 @@ IRRADIANCE_STALE_S = 1800
 #: becomes unknown instead of 0, which darkness classification makes harmless.
 POWER_STALE_S = 900
 
+#: A battery temperature not written for this long is unknown, not its last
+#: value.  14-17 Dec 2026: a Deye register block stopped updating after a
+#: restart and HA kept the temperature for days; a value frozen below the cold
+#: threshold would censor every short interval.  Generous because a battery
+#: on a write-on-change integration can sit at one degree for hours, and an
+#: unknown temperature only means "not cold" -- the harmless direction.
+TEMPERATURE_STALE_S = 3 * 3600
+
 
 def _usable_pair(in_w: float | None, out_w: float | None) -> bool:
     """Is this interval an efficiency observation at all?
@@ -674,16 +682,24 @@ class Collector:
             )
             if limit is not None and limit < 0:
                 limit = None
-            temp = self._mean_entity(
-                group.battery_temperature_entity, start, end, units.TEMPERATURE
+            temp = (
+                self._mean_entity(
+                    group.battery_temperature_entity, start, end, units.TEMPERATURE
+                )
+                if self._reported_recently(
+                    group.battery_temperature_entity, end, TEMPERATURE_STALE_S
+                )
+                else None
             )
             if soc is None and charge is None and limit is None and temp is None:
                 continue
             rows.append((start, group.group_id, soc, charge, limit, temp))
         return rows
 
-    def _reported_recently(self, entity_id: str | None, end: int) -> bool:
-        """Whether the entity has spoken within ``IRRADIANCE_STALE_S`` of ``end``.
+    def _reported_recently(
+        self, entity_id: str | None, end: int, limit_s: float = IRRADIANCE_STALE_S
+    ) -> bool:
+        """Whether the entity has spoken within ``limit_s`` of ``end``.
 
         ``last_reported`` moves on every write, changed or not; where an
         integration writes only on change it moves with the value.  An entity
@@ -696,7 +712,7 @@ class Collector:
         if state is None:
             return True
         reported = getattr(state, "last_reported", None) or state.last_updated
-        return end - reported.timestamp() <= IRRADIANCE_STALE_S
+        return end - reported.timestamp() <= limit_s
 
     def _build_weather_row(self, start: int, end: int) -> tuple[Any, ...] | None:
         sources = self.plant.weather_sources

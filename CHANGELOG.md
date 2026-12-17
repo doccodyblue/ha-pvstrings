@@ -22,7 +22,8 @@
   `battery_uncertain` when it falls short of physics: without charge sensors,
   when the battery is colder than the group's threshold (new optional battery
   temperature sensor, default 5 °C) or the export is at the cap. A missing
-  temperature reading censors nothing. One without a shortfall is a valid
+  temperature reading censors nothing; one not reported for three hours
+  counts as missing. One without a shortfall is a valid
   reading.
 - Grid power is converted to W from its sensor unit; a kW grid sensor
   previously reached the savings figures a thousandfold too small.

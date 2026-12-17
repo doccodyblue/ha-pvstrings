@@ -72,7 +72,8 @@ Two cases are therefore censored as `battery_uncertain` when the strings fall
 short: the battery is colder than the group's *cold below* threshold (needs a
 battery temperature sensor; default 5 °C — LFP cells limit charging near 0 °C),
 or the export is at the cap. This costs the cloud dips in those hours too; a
-missing temperature reading censors nothing. Charge sensors, when set, replace
+missing temperature reading censors nothing, and one the sensor has not
+reported for three hours counts as missing. Charge sensors, when set, replace
 both guesses with the measured limit.
 
 An interval whose sinks cannot be read is not censored. Each censored
