@@ -1,8 +1,8 @@
 """A battery temperature that stops updating is unknown, not cold.
 
-14-17 Dec 2026: the Deye battery temperature sat unchanged for days after a
-register block stopped updating.  Frozen below the cold threshold it would
-censor every short interval of the group.
+A dead bridge keeps the last value for days; frozen below the cold threshold
+it would censor every short interval of the group.  A write-on-change
+integration legitimately leaves an idle battery at one degree for hours.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def test_frozen_temperature_is_unknown_not_cold(monkeypatch):
     assert _rows(monkeypatch, TEMPERATURE_STALE_S + 60) == [(START, "g", 50.0, None, None, None)]
 
 
-def test_threshold_is_three_hours(monkeypatch):
-    """A degree can sit still for two hours; a day of silence is a dead sensor."""
-    assert _rows(monkeypatch, 2 * 3600)[0][5] == 2.0
-    assert _rows(monkeypatch, 4 * 3600)[0][5] is None
+def test_threshold_is_a_day(monkeypatch):
+    """A cold night at one degree is still cold; a silent day is a dead sensor."""
+    assert _rows(monkeypatch, 20 * 3600)[0][5] == 2.0
+    assert _rows(monkeypatch, 26 * 3600)[0][5] is None

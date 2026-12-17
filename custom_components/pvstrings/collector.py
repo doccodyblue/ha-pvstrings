@@ -70,12 +70,12 @@ IRRADIANCE_STALE_S = 1800
 POWER_STALE_S = 900
 
 #: A battery temperature not written for this long is unknown, not its last
-#: value.  14-17 Dec 2026: a Deye register block stopped updating after a
-#: restart and HA kept the temperature for days; a value frozen below the cold
-#: threshold would censor every short interval.  Generous because a battery
-#: on a write-on-change integration can sit at one degree for hours, and an
-#: unknown temperature only means "not cold" -- the harmless direction.
-TEMPERATURE_STALE_S = 3 * 3600
+#: value: a dead bridge keeps it for days, and frozen below the cold threshold
+#: it would censor every short interval.  A full day because write-on-change
+#: integrations (Solarman/Deye, Dec 2026) leave an idle indoor battery at one
+#: degree for days -- and a battery steadily cold for hours is exactly the
+#: case the cold rule exists for, so a short limit would switch it off there.
+TEMPERATURE_STALE_S = 24 * 3600
 
 
 def _usable_pair(in_w: float | None, out_w: float | None) -> bool:
