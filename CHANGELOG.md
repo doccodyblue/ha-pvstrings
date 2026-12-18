@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.30.0 — 2026-12-18
 
 ### Added
 
@@ -23,8 +23,7 @@
   when the battery is colder than the group's threshold (new optional battery
   temperature sensor, default 5 °C) or the export is at the cap. A missing
   temperature reading censors nothing; one not reported for a day counts
-  as missing. One without a shortfall is a valid
-  reading.
+  as missing. One without a shortfall is a valid reading.
 - Grid power is converted to W from its sensor unit; a kW grid sensor
   previously reached the savings figures a thousandfold too small.
 
