@@ -52,8 +52,40 @@ def test_devices_link_by_registry_id_on_current_ha(monkeypatch, entry):
 def test_older_ha_keeps_the_identifier_tuple(monkeypatch, entry):
     annotations = dict(DeviceInfo.__annotations__)
     annotations.pop("via_device_id", None)
-    monkeypatch.setattr(DeviceInfo, "__annotations__", annotations)
+
+    # Patching DeviceInfo.__annotations__ in place does not undo cleanly on
+    # Python 3.14 (lazy annotations) and leaks into later tests.
+    class _OldDeviceInfo(dict):
+        pass
+
+    _OldDeviceInfo.__annotations__ = annotations
+    monkeypatch.setattr(pvs, "DeviceInfo", _OldDeviceInfo)
     monkeypatch.setattr(pvs.dr, "async_get", lambda _hass: pytest.fail("registry used"))
     info = pvs.string_device_info(object(), entry, "s1", "String 1")
     assert info["via_device"] == (pvs.DOMAIN, "E1")
     assert "via_device_id" not in info
+
+
+def test_dataclass_device_info_is_not_unpacked(monkeypatch, entry):
+    """Newer HA makes DeviceInfo a dataclass; ``**info`` on it is deprecated."""
+
+    class _DataclassInfo:
+        def __init__(self, **fields):
+            self._fields = fields
+
+        def keys(self):
+            pytest.fail("DeviceInfo unpacked instead of as_dict()")
+
+        def __getitem__(self, key):
+            return self._fields[key]
+
+        def as_dict(self):
+            return dict(self._fields)
+
+    registry = _Registry()
+    monkeypatch.setattr(pvs.dr, "async_get", lambda _hass: registry)
+    monkeypatch.setattr(
+        pvs, "plant_device_info", lambda e: _DataclassInfo(identifiers={(pvs.DOMAIN, e.entry_id)})
+    )
+    pvs.string_device_info(object(), entry, "s1", "String 1")
+    assert registry.calls[0]["identifiers"] == {(pvs.DOMAIN, "E1")}

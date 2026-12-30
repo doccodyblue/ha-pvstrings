@@ -417,9 +417,19 @@ def _via_plant(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     if "via_device_id" not in DeviceInfo.__annotations__:
         return {"via_device": (DOMAIN, entry.entry_id)}
     plant = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **plant_device_info(entry)
+        config_entry_id=entry.entry_id, **_device_kwargs(plant_device_info(entry))
     )
     return {"via_device_id": plant.id}
+
+
+def _device_kwargs(info: DeviceInfo) -> dict[str, Any]:
+    """DeviceInfo as registry kwargs.
+
+    Older HA has a TypedDict; newer HA (seen on 2026.12) a dataclass whose
+    unpacking is deprecated in favour of as_dict() and stops working in 2027.12.
+    """
+    as_dict = getattr(info, "as_dict", None)
+    return as_dict() if callable(as_dict) else dict(info)
 
 
 def string_device_info(

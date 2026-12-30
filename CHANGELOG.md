@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- No deprecation warning on Home Assistant 2026.12 when the plant device is
+  created (`DeviceInfo` is unpacked via `as_dict()`; the old way stops working
+  in 2027.12).
+
 ## v1.30.0 — 2026-12-18
 
 ### Added
