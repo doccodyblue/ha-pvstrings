@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Editing a second group or string while the integration was still reloading
+  from the first edit no longer leaves the forecast on the old settings until
+  the next restart.
+
 ## v1.30.1 — 2026-12-30
 
 ### Fixed

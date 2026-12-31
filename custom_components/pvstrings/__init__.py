@@ -515,6 +515,12 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PvStringsConfigEntry) -> bool:
+    # First, not last: setup can take most of a minute (history replay), and a
+    # subentry edited in that window would otherwise land in the platforms but
+    # not in the plant the coordinator was built from, with nothing to reload
+    # it. A reload requested now waits for this setup and then runs. A failed
+    # setup drops the listener again (HA runs async_on_unload on failure).
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     try:
         plant = build_plant_config(hass, entry)
     except (ConfigError, KeyError) as err:
@@ -573,7 +579,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: PvStringsConfigEntry) ->
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     _async_register_services(hass)
     return True
 
